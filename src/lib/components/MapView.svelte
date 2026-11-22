@@ -514,10 +514,18 @@
         <div class="movement-status__track">
             <div class="movement-status__progress" style:width={`${movementProgress.sequence.length <= 1 ? 0 : (movementProgress.currentIndex / (movementProgress.sequence.length - 1)) * 100}%`}></div>
             {#each movementProgress.sequence as stop, i}
-                <div class:active={i === movementProgress.currentIndex} class:visited={i < movementProgress.currentIndex} class="movement-stop">
-                    <div class="movement-stop__dot"></div>
-                    <div class="movement-stop__label">{stop.name}</div>
-                </div>
+                <button
+                    type="button"
+                    class:active={i === movementProgress.currentIndex}
+                    class:visited={i < movementProgress.currentIndex}
+                    class="movement-stop"
+                    title={stop.name}
+                    aria-current={i === movementProgress.currentIndex ? 'step' : undefined}
+                    onclick={() => controller?.seekMovement(i)}
+                >
+                    <span class="movement-stop__dot"></span>
+                    <span class="movement-stop__label">{stop.name}</span>
+                </button>
             {/each}
         </div>
     </div>
@@ -583,15 +591,36 @@
         transform-origin: left center;
     }
 
+    /* 상태바 자체는 지도 조작을 가리지 않게 pointer-events:none 이고,
+       정류장 버튼만 다시 클릭을 받는다 (누르면 그 도시로 건너뛰어 포커싱). */
     .movement-stop {
         position: relative;
         z-index: 1;
         flex: 1 1 0;
         min-width: 0;
         text-align: center;
+        pointer-events: auto;
+        cursor: pointer;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: inherit;
+    }
+
+    .movement-stop:hover .movement-stop__label {
+        color: #14532d;
+        text-decoration: underline;
+    }
+
+    .movement-stop:focus-visible {
+        outline: 2px solid #14532d;
+        outline-offset: 2px;
+        border-radius: 6px;
     }
 
     .movement-stop__dot {
+        display: block;
         width: 12px;
         height: 12px;
         margin: 0 auto 6px;
@@ -615,6 +644,7 @@
     }
 
     .movement-stop__label {
+        display: block;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;

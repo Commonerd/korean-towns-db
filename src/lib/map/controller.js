@@ -233,6 +233,7 @@ export class MapController {
 		this._movementIndex = -1;
 		this._movementFocusTimer = null;
 		this._movementFocusToken = 0;
+		this._movementSeek = null; // 재생 중에만 채워지는 "n번째 정류장으로 건너뛰기" 함수
 		this._suppressMapClickUntil = 0;
 		this.locale = 'ko';
 
@@ -999,6 +1000,7 @@ export class MapController {
 		this._movementActiveTownId = null;
 		this._movementSequence = [];
 		this._movementIndex = -1;
+		this._movementSeek = null;
 		this.onMovementProgress(null);
 		if (wasPlaying) { this._clearPendingPopup(); this._closeAdHocPopup(); this.scheduleRender(); }
 	}
@@ -1063,11 +1065,23 @@ export class MapController {
 				this.scheduleRender();
 			};
 
-			const finishPlayback = () => {
+			const token = this._movementFocusToken;
+			let index = 0;
+			const FLY_DURATION = 1200;
+			const FLY_SPEED = 1.2; // 첫 구간: 거리에 비례해 소요시간을 자동 계산
+			const HOLD_MS = 900;
+			/* 상태바에서 도시를 눌러 건너뛸 때마다 1씩 올린다. 이전 단계가 걸어 둔
+			   moveend 핸들러·타이머가 뒤늦게 불려도 step 이 달라 아무 일도 하지 않는다
+			   (재생 전체를 끊는 _movementFocusToken 과 달리, 재생은 살려 둔 채 단계만 무효화). */
+			let step = 0;
+			const alive = (s) => token === this._movementFocusToken && s === step;
+
+			const finishPlayback = (s) => {
 				const personPos = this._positions.get(item.id);
 
 				if (!personPos?.coord) {
 					this._movementPlaying = false;
+					this._movementSeek = null;
 					this._movementActiveTownId = null;
 					this._movementFocusTimer = null;
 					this.onMovementProgress(null);
@@ -1077,9 +1091,10 @@ export class MapController {
 				}
 
 				this.map.once('moveend', () => {
-					if (token !== this._movementFocusToken) return;
+					if (!alive(s)) return;
 
 					this._movementPlaying = false;
+					this._movementSeek = null;
 					this._movementActiveTownId = null;
 					this._movementFocusTimer = null;
 					this.onMovementProgress(null);
@@ -1096,14 +1111,9 @@ export class MapController {
 				});
 			};
 
-			const token = this._movementFocusToken;
-			let index = 0;
-			const FLY_DURATION = 1200;
-			const FLY_SPEED = 1.2; // 첫 구간: 거리에 비례해 소요시간을 자동 계산
-			const HOLD_MS = 900;
-
-			const focusNext = () => {
-				if (token !== this._movementFocusToken) return;
+			const focusNext = (jumped = false) => {
+				const s = step;
+				if (!alive(s)) return;
 				const target = sequence[index];
 				if (!target) return;
 				emitProgress(index, 'moving');
@@ -1112,21 +1122,22 @@ export class MapController {
 					if (finished) return;
 					finished = true;
 					this.map.off('moveend', moveHandler);
-					if (token !== this._movementFocusToken) return;
+					if (!alive(s)) return;
 					index += 1;
 					if (index >= sequence.length) {
-						const first = sequence[0];
 						emitProgress(0, 'returning');
 
 						this._movementFocusTimer = setTimeout(() => {
-							if (token !== this._movementFocusToken) return;
+							if (!alive(s)) return;
 
 							// 마지막 마을에서 바로 인물 마커로 이동
-							finishPlayback();
+							finishPlayback(s);
 						}, HOLD_MS);
 						return;
 					}
-					this._movementFocusTimer = setTimeout(focusNext, HOLD_MS);
+					this._movementFocusTimer = setTimeout(() => {
+						if (alive(s)) focusNext();
+					}, HOLD_MS);
 				};
 				this.map.once('moveend', moveHandler);
 
@@ -1135,10 +1146,11 @@ export class MapController {
 					zoom: ZOOM_DETAIL_THRESHOLD + 2,
 					essential: true
 				};
-				if (index === 0) {
+				if (index === 0 || jumped) {
 					// 재생 시작 시 카메라는 인물 마커 위치에 있어, 첫 마을까지의 거리가
 					// 이후 마을 간 이동보다 훨씬 먼 경우가 많다. 고정 duration으로 압축하면
 					// 그만큼 빨라 보이므로, 첫 구간만 거리 비례 속도로 날아가게 한다.
+					// 상태바에서 건너뛴 경우도 출발점이 임의라 같은 방식을 쓴다.
 					flyOptions.speed = FLY_SPEED;
 				} else {
 					flyOptions.duration = FLY_DURATION;
@@ -1146,7 +1158,29 @@ export class MapController {
 				this.map.flyTo(flyOptions);
 			};
 
+			/* 상태바에서 도시 이름을 누르면: 진행 중이던 비행·대기를 끊고 그 마을로 바로
+			   날아가 포커싱한 뒤, 거기서부터 남은 순서를 이어서 재생한다. */
+			this._movementSeek = (i) => {
+				if (token !== this._movementFocusToken) return;
+				if (!Number.isInteger(i) || i < 0 || i >= sequence.length) return;
+				step += 1; // 이전 단계의 moveend 핸들러·타이머 무효화
+				if (this._movementFocusTimer) {
+					clearTimeout(this._movementFocusTimer);
+					this._movementFocusTimer = null;
+				}
+				// ⚠️ flyTo 를 새로 걸기 전에 멈춰야 한다 — 비행 중에 flyTo 를 부르면 내부 stop()
+				//    이 moveend 를 쏘고, 막 등록한 다음 단계 핸들러가 도착 전에 불려 버린다.
+				this.map.stop();
+				index = i;
+				focusNext(true);
+			};
+
 			focusNext();
+		}
+
+		/** 이동 상태바에서 특정 정류장(도시)을 눌렀을 때 — 재생 중일 때만 동작한다. */
+		seekMovement(index) {
+			this._movementSeek?.(index);
 		}
 
 	_setGpuSourceData(id, features) {
