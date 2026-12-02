@@ -108,6 +108,7 @@ export const translations = {
 		'log.item10.body': '지도 우클릭으로 위경도·거리·면적을 재는 임시 도구를 추가했습니다.',
 		'log.item11.body': '인물 이동 경로 표시 기능 추가했습니다. 해당 인물을 누르면 이동 경로가 화살표 선으로 표시됩니다.',
 		'log.item12.body': '인물 이동 경로 재생 중 하단 상태바의 도시 이름을 누르면 그 마을로 바로 이동합니다.',
+		'log.item13.body': '마을 상세페이지와 지도 팝업에 사진과 출처를 표시합니다.',
 
 		'data.eyebrow': '데이터와 방법론',
 		'data.h2': '출처가 곧 데이터의 중심입니다',
@@ -458,6 +459,7 @@ export const translations = {
 		'log.item10.body': 'Added a temporary tool: right-click the map to measure coordinates, distance, and area.',
 		'log.item11.body': 'Added a feature to display the movement path of a person. Click on a person to see their movement path represented by arrows.',
 		'log.item12.body': 'During route playback, click a city name in the bottom status bar to jump straight to that town.',
+		'log.item13.body': 'Town detail pages and map popups now show photos with credits.',
 
 		'data.eyebrow': 'Data & methodology',
 		'data.h2': 'Sources are the heart of the data',
@@ -809,6 +811,7 @@ export const translations = {
 		'log.item10.body': '地図を右クリックして座標・距離・面積を測れる仮のツールを追加しました。',
 		'log.item11.body': '人物の移動経路を表示する機能を追加しました。人物をクリックすると、矢印で表現された移動経路が表示されます。',
 		'log.item12.body': '移動経路の再生中、下部ステータスバーの都市名をクリックするとその町へすぐ移動します。',
+		'log.item13.body': '町の詳細ページと地図ポップアップに写真と出典を表示します。',
 
 		'data.eyebrow': 'データと方法論',
 		'data.h2': '出典こそがデータの中心です',
@@ -1160,6 +1163,7 @@ export const translations = {
 		'log.item10.body': 'Добавили временный инструмент: клик правой кнопкой по карте — координаты, расстояние и площадь.',
 		'log.item11.body': 'Добавили AI-помощника для анализа данных и исторического контекста.',
 		'log.item12.body': 'Во время воспроизведения маршрута нажмите название города в нижней панели, чтобы сразу перейти к нему.',
+		'log.item13.body': 'На страницах поселений и во всплывающих окнах карты теперь показываются фотографии с указанием источника.',
 
 		'data.eyebrow': 'Данные и методология',
 		'data.h2': 'Источники — это сердце данных',
@@ -1511,6 +1515,7 @@ export const translations = {
 		'log.item10.body': '地图新增临时工具，右键点击即可测量经纬度、距离与面积。',
 		'log.item11.body': '新增 AI 助手，可分析数据与历史背景。',
 		'log.item12.body': '播放移动路线时，点击底部状态栏中的城市名称即可直接跳转到该地。',
+		'log.item13.body': '聚居地详情页与地图弹窗现可显示照片及出处。',
 
 		'data.eyebrow': '数据与方法',
 		'data.h2': '出处即数据的核心',

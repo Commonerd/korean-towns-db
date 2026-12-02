@@ -388,6 +388,13 @@
 						<p>{t('log.item12.body')}</p>
 					</div>
 				</div>
+				<div class="log-item" use:reveal>
+					<div class="log-date">2026.12.02</div>
+					<div class="log-body">
+						<span class="log-tag next">{t('log.tag.feature')}</span>
+						<p>{t('log.item13.body')}</p>
+					</div>
+				</div>
 			</div>
 		</div>
 	</section>
