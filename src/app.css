@@ -392,6 +392,25 @@ body.map-page {
 	font-size: 14px;
 	color: var(--ink-faint);
 }
+/* 마을 사진 (static/images/towns/<town_id>.webp) */
+.archive-photo {
+	margin: 0 0 24px;
+}
+.archive-photo img {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 480px;
+	object-fit: cover;
+	border-radius: 10px;
+	background: var(--line);
+}
+.archive-photo figcaption {
+	margin-top: 6px;
+	font-size: 12px;
+	color: var(--ink-faint);
+	word-break: break-all;
+}
 .archive-body p {
 	margin: 0 0 14px;
 	font-size: 16px;

@@ -8,3 +8,6 @@ node_modules/
 !.env.example
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# 마을 사진 원본 (최적화본만 static/images/towns/ 에 커밋)
+/images-src/

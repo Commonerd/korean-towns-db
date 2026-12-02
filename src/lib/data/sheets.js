@@ -1,6 +1,7 @@
 import { spreadsheetId } from '$lib/config.js';
 import { csvToArray, buildHeaderMap, getCol } from './csv.js';
 import { normalizePrecision, getCertaintyScore } from './precision.js';
+import { TOWN_IMAGE_IDS } from './townImages.js';
 
 /* ⚠️ events(사건) 시트의 gid 로 교체하세요.
    구글시트에서 events 탭을 연 뒤 주소창의 `...#gid=숫자` 값을 그대로 넣으면 됩니다.
@@ -158,9 +159,13 @@ export async function loadGoogleSheetsData() {
 						relatedOrg: '',
 						locationPrecision: precision,
 						locationBasis: getCol(row, headerMap, 'location_basis', '위치_근거', '위치근거'),
-						certaintyScore: getCertaintyScore(precision)
+						certaintyScore: getCertaintyScore(precision),
+						/* 사진은 static/images/towns/<town_id>.webp (npm run images 로 생성).
+						   출처·라이선스는 시트의 image_credit 칸에 적는다. */
+						image: TOWN_IMAGE_IDS.has(townId) ? `/images/towns/${townId}.webp` : '',
+						imageCredit: getCol(row, headerMap, 'image_credit', '사진_출처', '사진출처')
 					});
-					townsById.set(townId, updatedData[updatedData.length - 1]);
+					townsById.set(townId,updatedData[updatedData.length - 1]);
 				}
 			}
 		}

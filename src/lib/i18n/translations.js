@@ -17,6 +17,7 @@ export const translations = {
 		'settlement.town': '타운',
 		'settlement.village': '빌리지',
 		'common.unknown': '미상',
+		'common.photo': '사진',
 		'common.noDescription': '설명 없음',
 
 		'nav.project': '프로젝트',
@@ -366,6 +367,7 @@ export const translations = {
 		'settlement.town': 'Town',
 		'settlement.village': 'Village',
 		'common.unknown': 'Unknown',
+		'common.photo': 'Photo',
 		'common.noDescription': 'No description',
 
 		'nav.project': 'Project',
@@ -716,6 +718,7 @@ export const translations = {
 		'settlement.town': 'タウン',
 		'settlement.village': 'ビレッジ',
 		'common.unknown': '不明',
+		'common.photo': '写真',
 		'common.noDescription': '説明なし',
 
 		'nav.project': 'プロジェクト',
@@ -1066,6 +1069,7 @@ export const translations = {
 		'settlement.town': 'Город',
 		'settlement.village': 'Село',
 		'common.unknown': 'Неизвестно',
+		'common.photo': 'Фото',
 		'common.noDescription': 'Нет описания',
 
 		'nav.project': 'Проект',
@@ -1416,6 +1420,7 @@ export const translations = {
 		'settlement.town': '镇',
 		'settlement.village': '村',
 		'common.unknown': '不详',
+		'common.photo': '照片',
 		'common.noDescription': '暂无说明',
 
 		'nav.project': '项目',

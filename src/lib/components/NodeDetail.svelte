@@ -132,7 +132,7 @@
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={node.summary} />
 	<meta property="og:url" content={canonical} />
-	<meta property="og:image" content={absUrl('/resources/images/koreantown1.png')} />
+	<meta property="og:image" content={absUrl(node.image || '/resources/images/koreantown1.png')} />
 	<meta name="twitter:card" content="summary_large_image" />
 	{#if hasCoords}
 		<meta name="geo.position" content="{node.lat};{node.lng}" />
@@ -163,6 +163,15 @@
 			<h1>{node.name}</h1>
 			{#if node.years}<p class="archive-years">{node.years}</p>{/if}
 		</header>
+
+		{#if node.image}
+			<figure class="archive-photo">
+				<img src={node.image} alt={node.name} width="1200" height="800" decoding="async" />
+				{#if node.imageCredit}
+					<figcaption>{tr('common.photo')}: {@html linkify(node.imageCredit)}</figcaption>
+				{/if}
+			</figure>
+		{/if}
 
 		{#if node.description}
 			<div class="archive-body">

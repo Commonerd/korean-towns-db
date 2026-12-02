@@ -75,8 +75,16 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 	const uncertaintyHtml = renderCertaintyGaugeHtml(item);
 	const locationBasisHtml = renderLocationBasisHtml(item);
 
+	const photoHtml = item.image
+		? `<figure class="popup-photo">
+				<img src="${escapeHtml(item.image)}" alt="${escapeHtml(dispName(item))}" loading="lazy" decoding="async">
+				${item.imageCredit ? `<figcaption>${escapeHtml(t('common.photo'))}: ${linkify(item.imageCredit)}</figcaption>` : ''}
+			</figure>`
+		: '';
+
 	return `
 		<div class="custom-popup max-w-[320px]">
+			${photoHtml}
 			<div class="text-[10px] text-slate-500 mb-1">${
 				item.type === '마을' ? typeLabel('마을', item.settlementType) : typeLabel(item.type)
 			}${item.relatedTown && item.type !== '사건' ? ` · ${t('popup.affil')}: ${escapeHtml(item.relatedTown)}` : ''}</div>

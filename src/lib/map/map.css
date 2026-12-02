@@ -31,6 +31,24 @@
 	padding: 0 6px;
 	color: #94a3b8;
 }
+/* 마을 사진 — 팝업 상단 썸네일 */
+.custom-popup .popup-photo {
+	margin: 0 0 8px;
+}
+.custom-popup .popup-photo img {
+	display: block;
+	width: 100%;
+	height: 140px;
+	object-fit: cover;
+	border-radius: 6px;
+	background: #e2e8f0;
+}
+.custom-popup .popup-photo figcaption {
+	margin-top: 3px;
+	font-size: 9px;
+	color: #94a3b8;
+	word-break: break-all;
+}
 .custom-popup .title {
 	font-family: 'Noto Serif KR', serif;
 	font-size: 1.05rem;
