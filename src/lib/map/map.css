@@ -336,3 +336,47 @@
 	transition: opacity 0.3s ease;
 	pointer-events: none;
 }
+
+/* 팝업의 사진 등록(업로드 키가 저장된 브라우저에서만 나타남) */
+.custom-popup .popup-upload {
+	margin: 8px 0 0;
+	font-size: 11px;
+	color: #475569;
+}
+.custom-popup .popup-upload summary {
+	cursor: pointer;
+	padding: 2px 0;
+}
+.custom-popup .popup-upload input[type='text'],
+.custom-popup .popup-upload input[type='file'] {
+	display: block;
+	width: 100%;
+	margin-top: 6px;
+	font-size: 11px;
+}
+.custom-popup .popup-upload input[type='text'] {
+	padding: 4px 6px;
+	border: 1px solid #cbd5e1;
+	border-radius: 5px;
+}
+.custom-popup .popup-upload button {
+	margin-top: 6px;
+	padding: 4px 12px;
+	border: 0;
+	border-radius: 5px;
+	background: #1e293b;
+	color: #fff;
+	font-size: 11px;
+	cursor: pointer;
+}
+.custom-popup .popup-upload button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.custom-popup .popup-upload .pu-msg {
+	margin-top: 4px;
+	color: #b91c1c;
+}
+.custom-popup .popup-upload .pu-msg.ok {
+	color: #14532d;
+}

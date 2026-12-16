@@ -1,0 +1,106 @@
+/* ====== 마을 사진 업로드 공용 로직 (상세페이지 폼 + 지도 팝업이 같이 쓴다) ======
+   사진은 시트에 글자(base64)로 저장되므로 브라우저에서 작게 줄인다
+   (긴 변 800px 이하·JPEG·약 100KB — 서버 상한은 150KB).
+   키 검사·검증·시트 기록은 전부 서버(Apps Script)가 한다. 여기의 검사는 사용자에게 빨리
+   알려 주기 위한 것일 뿐 보안 장치가 아니다. */
+
+export const UPLOAD_KEY_STORE = 'ktdb-upload-key';
+
+const SIDES = [800, 640, 480, 360];
+const QUALITIES = [0.82, 0.7, 0.58, 0.46];
+const TARGET_BYTES = 100 * 1024;
+const KNOWN_ERRORS = ['bad-key', 'locked', 'too-big', 'bad-image', 'no-credit', 'not-configured'];
+
+/* ---- 키: 성공한 키는 이 브라우저(localStorage)에 남겨 다음부터 자동으로 쓴다 ---- */
+export function getUploadKey() {
+	try {
+		return localStorage.getItem(UPLOAD_KEY_STORE) || '';
+	} catch {
+		return '';
+	}
+}
+
+export function saveUploadKey(key) {
+	try {
+		localStorage.setItem(UPLOAD_KEY_STORE, key);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+export function clearUploadKey() {
+	try {
+		localStorage.removeItem(UPLOAD_KEY_STORE);
+	} catch {
+		/* 무시 */
+	}
+}
+
+/* 사진을 줄여 JPEG base64(접두어 없는 순수 데이터)로 만든다. */
+export async function shrinkImage(file) {
+	const bitmap = await createImageBitmap(file);
+	let blob = null;
+	outer: for (const side of SIDES) {
+		const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+		const w = Math.max(1, Math.round(bitmap.width * scale));
+		const h = Math.max(1, Math.round(bitmap.height * scale));
+		const canvas = document.createElement('canvas');
+		canvas.width = w;
+		canvas.height = h;
+		const ctx = canvas.getContext('2d');
+		ctx.fillStyle = '#ffffff'; // 투명 PNG 를 JPEG 로 바꿀 때 검게 되지 않도록
+		ctx.fillRect(0, 0, w, h);
+		ctx.drawImage(bitmap, 0, 0, w, h);
+		for (const q of QUALITIES) {
+			blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', q));
+			if (blob && blob.size <= TARGET_BYTES) break outer;
+		}
+	}
+	bitmap.close?.();
+	if (!blob) throw new Error('encode');
+	const dataUrl = await new Promise((res, rej) => {
+		const r = new FileReader();
+		r.onload = () => res(r.result);
+		r.onerror = rej;
+		r.readAsDataURL(blob);
+	});
+	return { data: String(dataUrl).split(',')[1], dataUrl };
+}
+
+/* 사진 한 장 올리기. 성공하면 키를 저장한다.
+   @returns {Promise<{ok: true, dataUrl: string} | {ok: false, error: string}>}
+   error 는 'bad-key'|'locked'|'too-big'|'bad-image'|'no-credit'|'not-configured'|'other' */
+export async function uploadTownPhoto({ key, townId, credit, file }) {
+	if (!key?.trim()) return { ok: false, error: 'bad-key' };
+	if (!file) return { ok: false, error: 'bad-image' };
+	if (!credit?.trim()) return { ok: false, error: 'no-credit' };
+
+	let shrunk;
+	try {
+		shrunk = await shrinkImage(file);
+	} catch {
+		return { ok: false, error: 'bad-image' };
+	}
+
+	try {
+		const res = await fetch('/upload', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ key: key.trim(), townId, credit: credit.trim(), data: shrunk.data })
+		});
+		let out = null;
+		try {
+			out = await res.json();
+		} catch {
+			/* JSON 이 아니면 아래에서 other 로 처리 */
+		}
+		if (out?.ok) {
+			saveUploadKey(key.trim());
+			return { ok: true, dataUrl: shrunk.dataUrl };
+		}
+		return { ok: false, error: KNOWN_ERRORS.includes(out?.error) ? out.error : 'other' };
+	} catch {
+		return { ok: false, error: 'other' };
+	}
+}

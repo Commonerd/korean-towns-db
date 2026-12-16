@@ -16,6 +16,7 @@ import { filterData } from '$lib/data/filter.js';
 import { localized, translate } from '$lib/i18n/translations.js';
 import { escapeHtml } from '$lib/util.js';
 import { Movement3DLayer } from './movement3d.js';
+import { getUploadKey, clearUploadKey, uploadTownPhoto } from '$lib/upload.js';
 
 const WORLD_BBOX = [-180, -85, 180, 85];
 
@@ -336,6 +337,8 @@ export class MapController {
 				const id = parseInt(btn.dataset.aiId, 10);
 				if (!Number.isNaN(id)) this.onAskAI(id);
 			}
+			const uploadBtn = e.target.closest && e.target.closest('[data-upload-submit]');
+			if (uploadBtn) this._handlePopupUpload(uploadBtn);
 			const copyBtn = e.target.closest && e.target.closest('[data-copy-coord]');
 			if (copyBtn) {
 				navigator.clipboard?.writeText(copyBtn.dataset.copyCoord).then(() => {
@@ -1251,6 +1254,58 @@ export class MapController {
 		seekMovement(index) {
 			this._movementSeek?.(index);
 		}
+
+	/* 팝업의 "사진 등록" — 이 브라우저에 저장된 업로드 키로 올린다(상세페이지 폼과 같은 $lib/upload.js). */
+	async _handlePopupUpload(btn) {
+		const box = btn.closest('.popup-upload');
+		if (!box || btn.disabled) return;
+		const msg = box.querySelector('.pu-msg');
+		const say = (text, ok = false) => {
+			if (!msg) return;
+			msg.textContent = text;
+			msg.classList.toggle('ok', ok);
+		};
+		const townId = box.dataset.townId;
+		const key = getUploadKey();
+		if (!key) return say(translate(this.locale, 'upload.err.bad-key'));
+
+		btn.disabled = true;
+		say(translate(this.locale, 'upload.sending'));
+		const credit = box.querySelector('.pu-credit')?.value || '';
+		const file = box.querySelector('.pu-file')?.files?.[0] || null;
+		const res = await uploadTownPhoto({ key, townId, credit, file });
+		btn.disabled = false;
+
+		if (!res.ok) {
+			if (res.error === 'bad-key') {
+				// 잘못됐거나 회수된 키는 지워서, 이 팝업에서 더는 등록 UI 가 뜨지 않게 한다
+				clearUploadKey();
+				return say(translate(this.locale, 'upload.err.badKeyCleared'));
+			}
+			return say(translate(this.locale, `upload.err.${res.error}`));
+		}
+
+		say(translate(this.locale, 'upload.done'), true);
+		// 열려 있는 팝업에 방금 올린 사진을 바로 보여 준다(재빌드 전까지는 이 브라우저에서만 보임)
+		const popup = box.closest('.custom-popup');
+		let img = popup?.querySelector('.popup-photo img');
+		if (!img && popup) {
+			const fig = document.createElement('figure');
+			fig.className = 'popup-photo';
+			img = document.createElement('img');
+			fig.appendChild(img);
+			popup.prepend(fig);
+		}
+		if (img) img.src = res.dataUrl;
+		// 같은 팝업을 다시 열어도 보이도록 메모리상 데이터에도 반영
+		const town = this.rawData.find((d) => d.type === '마을' && String(d.townId) === String(townId));
+		if (town) {
+			town.image = res.dataUrl;
+			town.imageCredit = credit.trim();
+		}
+		const f = box.querySelector('.pu-file');
+		if (f) f.value = '';
+	}
 
 	_setGpuSourceData(id, features) {
 		const src = this.map.getSource(id);

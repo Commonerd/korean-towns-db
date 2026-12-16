@@ -2,6 +2,7 @@ import { escapeHtml, linkify, imageSized } from '$lib/util.js';
 import { localized } from '$lib/i18n/translations.js';
 import { renderAddressHtml, renderCertaintyGaugeHtml, renderLocationBasisHtml } from './htmlBits.js';
 import { t, typeLabel } from '$lib/i18n/store.svelte.js';
+import { getUploadKey } from '$lib/upload.js';
 
 /* 팝업 HTML 생성 (기존 attachPopupAndEvents 의 popupContent 이식)
    AI 해설 버튼은 전역 함수 대신 data-ai-id 로 위임 처리한다. */
@@ -82,6 +83,19 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 			</figure>`
 		: '';
 
+	/* 이 브라우저에 업로드 키가 저장돼 있으면(상세페이지에서 한 번 성공한 적이 있으면) 마을 팝업에서도
+	   바로 사진을 등록할 수 있다. 실제 전송은 controller 의 data-upload-submit 위임 핸들러가 한다. */
+	const uploadHtml =
+		item.type === '마을' && item.townId && getUploadKey()
+			? `<details class="popup-upload" data-town-id="${escapeHtml(item.townId)}">
+				<summary><i class="fa-solid fa-camera"></i> ${escapeHtml(t('upload.popupToggle'))}</summary>
+				<input type="file" class="pu-file" accept="image/jpeg,image/png,image/webp">
+				<input type="text" class="pu-credit" maxlength="300" placeholder="${escapeHtml(t('upload.creditPh'))}">
+				<button type="button" data-upload-submit>${escapeHtml(t('upload.submit'))}</button>
+				<div class="pu-msg" role="status"></div>
+			</details>`
+			: '';
+
 	return `
 		<div class="custom-popup max-w-[320px]">
 			${photoHtml}
@@ -115,6 +129,7 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 			}
 			${eventRelationsHtml}
 			${relationsHtml}
+			${uploadHtml}
 			<div class="text-[10px] text-slate-400 border-t pt-2 mt-2 flex flex-col gap-2">
 				<div class="break-words overflow-hidden">
 					<strong>${t('popup.source')}:</strong> ${item.source ? linkify(item.source) : escapeHtml(t('popup.selfResearch'))}<br>
