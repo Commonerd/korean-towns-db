@@ -1,7 +1,7 @@
 <script>
 	/* 마을 사진 등록 폼(상세페이지) — 업로드 키를 가진 사람만 올릴 수 있다.
 	   축소·전송·키 저장은 $lib/upload.js 가 한다(지도 팝업과 공용). */
-	import { getUploadKey, clearUploadKey, uploadTownPhoto } from '$lib/upload.js';
+	import { getUploadKey, clearUploadKey, uploadTownPhoto, saveKeyOnly } from '$lib/upload.js';
 
 	let { townId, tr } = $props();
 
@@ -28,6 +28,22 @@
 		clearUploadKey();
 		key = '';
 		keySaved = false;
+	}
+
+	async function saveKey() {
+		if (busy) return;
+		ok = false;
+		busy = true;
+		message = tr('upload.sending');
+		const res = await saveKeyOnly(key);
+		busy = false;
+		if (res.ok) {
+			keySaved = true;
+			ok = true;
+			message = tr('upload.keySaved');
+		} else {
+			message = tr(`upload.err.${res.error}`);
+		}
 	}
 
 	function onPick(e) {
@@ -65,6 +81,8 @@
 			<input type="password" bind:value={key} autocomplete="off" required />
 			{#if keySaved}
 				<button type="button" class="link" onclick={forgetKey}>{tr('upload.forget')}</button>
+			{:else}
+				<button type="button" class="link" onclick={saveKey} disabled={busy}>{tr('upload.saveKey')}</button>
 			{/if}
 		</label>
 		<label>

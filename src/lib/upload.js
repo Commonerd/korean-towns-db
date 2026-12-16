@@ -104,3 +104,30 @@ export async function uploadTownPhoto({ key, townId, credit, file }) {
 		return { ok: false, error: 'other' };
 	}
 }
+
+/* "키만 저장" — 서버에 키가 유효한지만 물어보고(아무것도 저장하지 않음), 맞을 때만 이 브라우저에 저장한다.
+   틀린 키가 저장돼 팝업 등록 UI 가 엉뚱하게 동작하는 일을 막는다.
+   @returns {Promise<{ok: true} | {ok: false, error: string}>} */
+export async function saveKeyOnly(key) {
+	if (!key?.trim()) return { ok: false, error: 'bad-key' };
+	try {
+		const res = await fetch('/upload', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ action: 'check', key: key.trim() })
+		});
+		let out = null;
+		try {
+			out = await res.json();
+		} catch {
+			/* JSON 이 아니면 other */
+		}
+		if (out?.ok) {
+			saveUploadKey(key.trim());
+			return { ok: true };
+		}
+		return { ok: false, error: KNOWN_ERRORS.includes(out?.error) ? out.error : 'other' };
+	} catch {
+		return { ok: false, error: 'other' };
+	}
+}

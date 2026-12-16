@@ -15,6 +15,8 @@
  *   재빌드 때 사이트가 images 탭 조각을 합쳐 /photos/<town_id>-<해시>.jpg 파일로 만듭니다.
  *   구글 드라이브는 쓰지 않습니다(드라이브 권한이 필요 없음).
  *
+ * `action: 'check'` 요청은 키가 유효한지만 알려 주고 아무것도 저장하지 않습니다(사이트의 "키만 저장").
+ *
  * 설치 방법
  * ─────────
  * 1. 시트 `towns` 탭 첫 줄(헤더)에 `image`, `image_credit` 칸이 있으면 쓰고, 없으면 자동으로 만듭니다.
@@ -81,6 +83,9 @@ function handleUpload_(req) {
 		recordFail_(ip);
 		return { ok: false, error: 'bad-key' };
 	}
+
+	// 사이트의 "키만 저장" — 키가 유효한지만 알려 주고 아무것도 저장하지 않는다
+	if (req.action === 'check') return { ok: true };
 
 	const townId = String(req.townId || '').trim();
 	if (!/^\d{1,9}$/.test(townId)) return { ok: false, error: 'bad-town' };

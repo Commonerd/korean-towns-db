@@ -16,7 +16,7 @@ import { filterData } from '$lib/data/filter.js';
 import { localized, translate } from '$lib/i18n/translations.js';
 import { escapeHtml } from '$lib/util.js';
 import { Movement3DLayer } from './movement3d.js';
-import { getUploadKey, clearUploadKey, uploadTownPhoto } from '$lib/upload.js';
+import { getUploadKey, clearUploadKey, uploadTownPhoto, saveKeyOnly } from '$lib/upload.js';
 
 const WORLD_BBOX = [-180, -85, 180, 85];
 
@@ -339,6 +339,8 @@ export class MapController {
 			}
 			const uploadBtn = e.target.closest && e.target.closest('[data-upload-submit]');
 			if (uploadBtn) this._handlePopupUpload(uploadBtn);
+			const saveKeyBtn = e.target.closest && e.target.closest('[data-upload-savekey]');
+			if (saveKeyBtn) this._handlePopupSaveKey(saveKeyBtn);
 			const copyBtn = e.target.closest && e.target.closest('[data-copy-coord]');
 			if (copyBtn) {
 				navigator.clipboard?.writeText(copyBtn.dataset.copyCoord).then(() => {
@@ -1255,6 +1257,26 @@ export class MapController {
 			this._movementSeek?.(index);
 		}
 
+	/* 팝업의 "키만 저장" — 서버가 키를 확인해 주면 이 브라우저에 저장하고 입력 칸을 치운다. */
+	async _handlePopupSaveKey(btn) {
+		const box = btn.closest('.popup-upload');
+		if (!box || btn.disabled) return;
+		const msg = box.querySelector('.pu-msg');
+		const say = (text, ok = false) => {
+			if (!msg) return;
+			msg.textContent = text;
+			msg.classList.toggle('ok', ok);
+		};
+		btn.disabled = true;
+		say(translate(this.locale, 'upload.sending'));
+		const res = await saveKeyOnly(box.querySelector('.pu-key')?.value || '');
+		btn.disabled = false;
+		if (!res.ok) return say(translate(this.locale, `upload.err.${res.error}`));
+		box.querySelector('.pu-key')?.remove();
+		btn.remove();
+		say(translate(this.locale, 'upload.keySaved'), true);
+	}
+
 	/* 팝업의 "사진 등록" — 이 브라우저에 저장된 업로드 키로 올린다(상세페이지 폼과 같은 $lib/upload.js). */
 	async _handlePopupUpload(btn) {
 		const box = btn.closest('.popup-upload');
@@ -1266,7 +1288,9 @@ export class MapController {
 			msg.classList.toggle('ok', ok);
 		};
 		const townId = box.dataset.townId;
-		const key = getUploadKey();
+		// 저장된 키가 있으면 그것을, 없으면 팝업에서 입력한 키를 쓴다(성공하면 uploadTownPhoto 가 저장)
+		const storedKey = getUploadKey();
+		const key = storedKey || box.querySelector('.pu-key')?.value.trim() || '';
 		if (!key) return say(translate(this.locale, 'upload.err.bad-key'));
 
 		btn.disabled = true;
@@ -1277,8 +1301,8 @@ export class MapController {
 		btn.disabled = false;
 
 		if (!res.ok) {
-			if (res.error === 'bad-key') {
-				// 잘못됐거나 회수된 키는 지워서, 이 팝업에서 더는 등록 UI 가 뜨지 않게 한다
+			if (res.error === 'bad-key' && storedKey) {
+				// 저장돼 있던 키가 틀렸거나 회수된 경우: 지워서, 다음에 열면 키 입력 칸이 다시 나오게 한다
 				clearUploadKey();
 				return say(translate(this.locale, 'upload.err.badKeyCleared'));
 			}
@@ -1305,6 +1329,7 @@ export class MapController {
 		}
 		const f = box.querySelector('.pu-file');
 		if (f) f.value = '';
+		box.querySelector('.pu-key')?.remove(); // 키가 저장됐으니 입력 칸은 치운다
 	}
 
 	_setGpuSourceData(id, features) {

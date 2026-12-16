@@ -83,12 +83,16 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 			</figure>`
 		: '';
 
-	/* 이 브라우저에 업로드 키가 저장돼 있으면(상세페이지에서 한 번 성공한 적이 있으면) 마을 팝업에서도
-	   바로 사진을 등록할 수 있다. 실제 전송은 controller 의 data-upload-submit 위임 핸들러가 한다. */
+	/* 마을 팝업에서도 사진을 등록할 수 있다. 이 브라우저에 업로드 키가 저장돼 있으면(한 번 성공한 적이 있으면)
+	   키 칸 없이 바로, 없으면 키 입력 칸이 함께 나온다. 키는 서버(Apps Script)가 검사하므로 여기서 보이는 것만으로는
+	   아무 권한도 생기지 않는다. 실제 전송은 controller 의 data-upload-submit 위임 핸들러가 한다. */
+	const hasKey = Boolean(getUploadKey());
 	const uploadHtml =
-		item.type === '마을' && item.townId && getUploadKey()
+		item.type === '마을' && item.townId
 			? `<details class="popup-upload" data-town-id="${escapeHtml(item.townId)}">
 				<summary><i class="fa-solid fa-camera"></i> ${escapeHtml(t('upload.popupToggle'))}</summary>
+				${hasKey ? '' : `<input type="password" class="pu-key" autocomplete="off" placeholder="${escapeHtml(t('upload.key'))}">
+				<button type="button" class="pu-savekey" data-upload-savekey>${escapeHtml(t('upload.saveKey'))}</button>`}
 				<input type="file" class="pu-file" accept="image/jpeg,image/png,image/webp">
 				<input type="text" class="pu-credit" maxlength="300" placeholder="${escapeHtml(t('upload.creditPh'))}">
 				<button type="button" data-upload-submit>${escapeHtml(t('upload.submit'))}</button>

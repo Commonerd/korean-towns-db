@@ -347,6 +347,7 @@
 	cursor: pointer;
 	padding: 2px 0;
 }
+.custom-popup .popup-upload input[type='password'],
 .custom-popup .popup-upload input[type='text'],
 .custom-popup .popup-upload input[type='file'] {
 	display: block;
@@ -354,6 +355,7 @@
 	margin-top: 6px;
 	font-size: 11px;
 }
+.custom-popup .popup-upload input[type='password'],
 .custom-popup .popup-upload input[type='text'] {
 	padding: 4px 6px;
 	border: 1px solid #cbd5e1;
@@ -379,4 +381,11 @@
 }
 .custom-popup .popup-upload .pu-msg.ok {
 	color: #14532d;
+}
+
+.custom-popup .popup-upload button.pu-savekey {
+	background: none;
+	color: #64748b;
+	text-decoration: underline;
+	padding: 2px 0;
 }

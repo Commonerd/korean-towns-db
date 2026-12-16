@@ -145,6 +145,7 @@ async function handleUpload(request) {
 	}
 	// 필요한 필드만 골라 보낸다(임의 필드가 Apps Script 로 넘어가지 않게). ip 는 서버가 붙인다.
 	const body = JSON.stringify({
+		action: payload.action === 'check' ? 'check' : '', // 'check' = 키만 확인(저장 없음)
 		key: String(payload.key ?? ''),
 		townId: String(payload.townId ?? ''),
 		credit: String(payload.credit ?? ''),
