@@ -1084,10 +1084,15 @@ export class MapController {
 			let step = 0;
 			const alive = (s) => token === this._movementFocusToken && s === step;
 
-			const finishPlayback = (s) => {
-				const personPos = this._positions.get(item.id);
+			const finishPlayback = (s, pitch = null) => {
+				/* 전체 경로 보기 직후에는 줌이 낮아 인물 마커의 화면 위치(_positions)가 아직 없을 수 있다.
+				   그럴 때는 데이터의 좌표로 날아가고, 도착해서 마커가 그려지면 팝업을 연다. */
+				const hasOwnCoord = Number(item.lat) && Number(item.lng);
+				const personCoord =
+					this._positions.get(item.id)?.coord ||
+					(hasOwnCoord ? [Number(item.lng), Number(item.lat)] : null);
 
-				if (!personPos?.coord) {
+				if (!personCoord) {
 					this._movementPlaying = false;
 					this._movementSeek = null;
 					this._movementActiveTownId = null;
@@ -1111,12 +1116,15 @@ export class MapController {
 					this.scheduleRender();
 				});
 
-				this.map.flyTo({
-					center: personPos.coord,
+				const flyOptions = {
+					center: personCoord,
 					zoom: ZOOM_DETAIL_THRESHOLD + 2,
 					duration: FLY_DURATION,
 					essential: true
-				});
+				};
+				// 마지막 전체 경로 보기에서 pitch 0 으로 내려왔다면 원래 기울기로 되돌린다
+				if (pitch != null) flyOptions.pitch = pitch;
+				this.map.flyTo(flyOptions);
 			};
 
 			const focusNext = (jumped = false, pitch = null) => {
@@ -1133,13 +1141,12 @@ export class MapController {
 					if (!alive(s)) return;
 					index += 1;
 					if (index >= sequence.length) {
-						emitProgress(0, 'returning');
-
 						this._movementFocusTimer = setTimeout(() => {
 							if (!alive(s)) return;
 
-							// 마지막 마을에서 바로 인물 마커로 이동
-							finishPlayback(s);
+							// 마지막 마을 도착 → 처음처럼 전체 경로(출발·도착 표시)를 다시 한 번 보여 준 뒤,
+							// 인물 마커로 이동해 팝업으로 마무리한다
+							runOverview(sequence.length - 1, (pitch, os) => finishPlayback(os, pitch));
 						}, HOLD_MS);
 						return;
 					}
@@ -1186,13 +1193,14 @@ export class MapController {
 				focusNext(true);
 			};
 
-			/* ① 전체 경로 보기 — 줌인 재생에 들어가기 전에, 지도를 멀리 빼서
-			   출발지·도착지와 이동 경로 전체를 한눈에 먼저 보여 준다.
-			   (경로선은 인물 선택 시 이미 그려져 있고, 여기서는 출발·도착 표시만 얹는다.) */
+			/* 전체 경로 보기 — 재생 시작 전(첫 마을로 줌인하기 전)과 마지막 마을 도착 뒤(인물로 돌아가기 전),
+			   두 번 지도를 멀리 빼서 출발지·도착지와 이동 경로 전체를 한눈에 보여 준다.
+			   emitIndex: 상태바에 표시할 현재 정류장(시작 0, 끝은 마지막).
+			   onDone(pitch, step): 전체 보기가 끝났을 때 이어서 할 일 — pitch 는 복원할 기울기. */
 			const OVERVIEW_FIT_MS = 1600;
 			const OVERVIEW_HOLD_MS = 1800;
 			const OVERVIEW_MAX_ZOOM = 6;
-			const runOverview = () => {
+			const runOverview = (emitIndex, onDone) => {
 				const s = step;
 				if (!alive(s)) return;
 				const coordOf = (town) => [Number(town.lng), Number(town.lat)];
@@ -1216,7 +1224,7 @@ export class MapController {
 						? [endpoint(first, 'start')]
 						: [endpoint(first, 'start'), endpoint(last, 'end')])
 				]);
-				emitProgress(0, 'overview');
+				emitProgress(emitIndex, 'overview');
 
 				const bounds = new maplibregl.LngLatBounds();
 				sequence.forEach(({ town }) => bounds.extend(coordOf(town)));
@@ -1232,7 +1240,7 @@ export class MapController {
 						if (!alive(s)) return;
 						this._setMovementEndpoints([]);
 						// 평면 모드로 바뀌었다면(첫 재생) 0, 지형 모드면 원래 기울기로 복귀
-						focusNext(false, this.map.getTerrain() ? prevPitch : 0);
+						onDone(this.map.getTerrain() ? prevPitch : 0, s);
 					}, OVERVIEW_HOLD_MS);
 				};
 				const onFit = () => proceed();
@@ -1250,7 +1258,7 @@ export class MapController {
 				});
 			};
 
-			runOverview();
+			runOverview(0, (pitch) => focusNext(false, pitch));
 		}
 
 		/** 이동 상태바에서 특정 정류장(도시)을 눌렀을 때 — 재생 중일 때만 동작한다. */
