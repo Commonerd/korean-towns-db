@@ -9,7 +9,14 @@ export const UPLOAD_KEY_STORE = 'ktdb-upload-key';
 const SIDES = [800, 640, 480, 360];
 const QUALITIES = [0.82, 0.7, 0.58, 0.46];
 const TARGET_BYTES = 100 * 1024;
-const KNOWN_ERRORS = ['bad-key', 'locked', 'too-big', 'bad-image', 'no-credit', 'not-configured'];
+const KNOWN_ERRORS = ['bad-key', 'locked', 'too-big', 'bad-image', 'no-credit', 'not-configured', 'bad-town', 'server'];
+
+/* 서버 응답 → 실패 결과. error 는 화면 문구용 코드, detail 은 원인 파악용(서버 메시지·HTTP 상태). */
+function failure(res, out) {
+	const error = KNOWN_ERRORS.includes(out?.error) ? out.error : 'other';
+	const detail = out?.message || (error === 'other' ? out?.error || (res ? `HTTP ${res.status}` : 'network') : '');
+	return { ok: false, error, detail: String(detail || '').slice(0, 160) };
+}
 
 /* ---- 키: 성공한 키는 이 브라우저(localStorage)에 남겨 다음부터 자동으로 쓴다 ---- */
 export function getUploadKey() {
@@ -70,7 +77,8 @@ export async function shrinkImage(file) {
 
 /* 사진 한 장 올리기. kind = 'town'|'org'|'prs'|'evt', id = 해당 시트의 ID. 성공하면 키를 저장한다.
    @returns {Promise<{ok: true, dataUrl: string} | {ok: false, error: string}>}
-   error 는 'bad-key'|'locked'|'too-big'|'bad-image'|'no-credit'|'not-configured'|'other' */
+   실패 시 error 는 화면 문구 코드('bad-key'|'locked'|'too-big'|'bad-image'|'no-credit'|'not-configured'|'bad-town'|'server'|'other'),
+   detail 은 서버가 준 메시지/HTTP 상태(원인 파악용) */
 export async function uploadPhoto({ key, kind, id, credit, file }) {
 	if (!key?.trim()) return { ok: false, error: 'bad-key' };
 	if (!file) return { ok: false, error: 'bad-image' };
@@ -99,9 +107,9 @@ export async function uploadPhoto({ key, kind, id, credit, file }) {
 			saveUploadKey(key.trim());
 			return { ok: true, dataUrl: shrunk.dataUrl };
 		}
-		return { ok: false, error: KNOWN_ERRORS.includes(out?.error) ? out.error : 'other' };
+		return failure(res, out);
 	} catch {
-		return { ok: false, error: 'other' };
+		return failure(null, null);
 	}
 }
 
@@ -126,8 +134,8 @@ export async function saveKeyOnly(key) {
 			saveUploadKey(key.trim());
 			return { ok: true };
 		}
-		return { ok: false, error: KNOWN_ERRORS.includes(out?.error) ? out.error : 'other' };
+		return failure(res, out);
 	} catch {
-		return { ok: false, error: 'other' };
+		return failure(null, null);
 	}
 }

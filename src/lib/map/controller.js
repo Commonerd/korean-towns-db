@@ -1272,7 +1272,7 @@ export class MapController {
 		say(translate(this.locale, 'upload.sending'));
 		const res = await saveKeyOnly(box.querySelector('.pu-key')?.value || '');
 		btn.disabled = false;
-		if (!res.ok) return say(translate(this.locale, `upload.err.${res.error}`));
+		if (!res.ok) return say(translate(this.locale, `upload.err.${res.error}`) + (res.detail ? ` (${res.detail})` : ''));
 		box.querySelector('.pu-key')?.remove();
 		btn.remove();
 		say(translate(this.locale, 'upload.keySaved'), true);
@@ -1307,7 +1307,7 @@ export class MapController {
 				clearUploadKey();
 				return say(translate(this.locale, 'upload.err.badKeyCleared'));
 			}
-			return say(translate(this.locale, `upload.err.${res.error}`));
+			return say(translate(this.locale, `upload.err.${res.error}`) + (res.detail ? ` (${res.detail})` : ''));
 		}
 
 		say(translate(this.locale, 'upload.done'), true);

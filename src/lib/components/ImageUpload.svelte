@@ -42,7 +42,7 @@
 			ok = true;
 			message = tr('upload.keySaved');
 		} else {
-			message = tr(`upload.err.${res.error}`);
+			message = tr(`upload.err.${res.error}`) + (res.detail ? ` (${res.detail})` : '');
 		}
 	}
 
@@ -68,7 +68,7 @@
 			file = null;
 			credit = '';
 		} else {
-			message = tr(`upload.err.${res.error}`);
+			message = tr(`upload.err.${res.error}`) + (res.detail ? ` (${res.detail})` : '');
 		}
 	}
 </script>
