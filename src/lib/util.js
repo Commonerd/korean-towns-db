@@ -48,15 +48,15 @@ export function jsonLdScript(obj) {
 }
 
 /* 시트 `image` 칸의 값을 그대로 <img src> 에 넣지 않도록 거른다. 허용하는 것:
-   - `photo:<해시8자리>` — 사이트 "사진 등록"이 남기는 토큰. /photos/<town_id>-<해시>.jpg 로 바꾼다
-     (실제 파일은 빌드 때 시트 images 탭에서 복원 — server/photos.js)
+   - `photo:<해시8자리>` — 사이트 "사진 등록"이 남기는 토큰. /photos/<키>-<해시>.jpg 로 바꾼다
+     (키 = town-1014 · org-12 · prs-3 · evt-7, 실제 파일은 빌드 때 시트 images 탭에서 복원 — server/photos.js)
    - 사이트 안 경로(/images/…) · https:// 주소.
    javascript: · data: · http: 는 버린다. */
-export function safeImageUrl(value, townId = '') {
+export function safeImageUrl(value, photoKey = '') {
 	const v = String(value ?? '').trim();
 	if (!v) return '';
 	const token = v.match(/^photo:([0-9a-f]{8})$/);
-	if (token) return /^[\w-]+$/.test(String(townId)) && townId !== '' ? `/photos/${townId}-${token[1]}.jpg` : '';
+	if (token) return /^(town|org|prs|evt)-\w{1,12}$/.test(String(photoKey)) ? `/photos/${photoKey}-${token[1]}.jpg` : '';
 	if (/^\/images\/[\w./-]+$/.test(v)) return v;
 	if (/^https:\/\/[^\s<>"']+$/i.test(v)) return v;
 	return '';

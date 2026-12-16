@@ -130,7 +130,7 @@ export const translations = {
 		'log.item12.body': '인물 이동 경로 재생 중 하단 상태바의 도시 이름을 누르면 그 마을로 바로 이동합니다.',
 		'log.item13.body': '마을 상세페이지와 지도 팝업에 사진과 출처를 표시합니다.',
 		'log.item14.body': '이동 경로 재생을 시작하면 먼저 지도를 멀리 빼서 출발지·도착지와 전체 경로를 보여 줍니다.',
-		'log.item15.body': '업로드 키를 가진 사람만 마을 상세페이지에서 사진을 직접 등록할 수 있고, 사진은 구글 스프레드시트에 기록됩니다.',
+		'log.item15.body': '업로드 키를 가진 사람만 마을·조직·인물·사건의 상세페이지와 지도 팝업에서 사진을 직접 등록할 수 있고, 사진은 구글 스프레드시트에 기록됩니다.',
 
 		'data.eyebrow': '데이터와 방법론',
 		'data.h2': '출처가 곧 데이터의 중심입니다',
@@ -506,7 +506,7 @@ export const translations = {
 		'log.item12.body': 'During route playback, click a city name in the bottom status bar to jump straight to that town.',
 		'log.item13.body': 'Town detail pages and map popups now show photos with credits.',
 		'log.item14.body': 'Route playback now starts zoomed out, showing the origin, destination and the whole route first.',
-		'log.item15.body': 'Only people with an upload key can add town photos directly from the detail page; they are recorded in the Google Sheet.',
+		'log.item15.body': 'Only people with an upload key can add photos for towns, organizations, people and events from the detail page or the map popup; they are recorded in the Google Sheet.',
 
 		'data.eyebrow': 'Data & methodology',
 		'data.h2': 'Sources are the heart of the data',
@@ -883,7 +883,7 @@ export const translations = {
 		'log.item12.body': '移動経路の再生中、下部ステータスバーの都市名をクリックするとその町へすぐ移動します。',
 		'log.item13.body': '町の詳細ページと地図ポップアップに写真と出典を表示します。',
 		'log.item14.body': '移動経路の再生は、まず地図を引いて出発地・到着地と全体経路を見せてから始まります。',
-		'log.item15.body': 'アップロードキーを持つ人だけが町の詳細ページから写真を登録でき、写真はGoogleスプレッドシートに記録されます。',
+		'log.item15.body': 'アップロードキーを持つ人だけが、町・組織・人物・事件の詳細ページや地図のポップアップから写真を登録でき、写真はGoogleスプレッドシートに記録されます。',
 
 		'data.eyebrow': 'データと方法論',
 		'data.h2': '出典こそがデータの中心です',
@@ -1260,7 +1260,7 @@ export const translations = {
 		'log.item12.body': 'Во время воспроизведения маршрута нажмите название города в нижней панели, чтобы сразу перейти к нему.',
 		'log.item13.body': 'На страницах поселений и во всплывающих окнах карты теперь показываются фотографии с указанием источника.',
 		'log.item14.body': 'Воспроизведение маршрута теперь начинается с общего плана: сначала показываются начало, конец и весь путь.',
-		'log.item15.body': 'Фото поселений можно добавлять прямо на странице, но только тем, у кого есть ключ загрузки; записи ведутся в Google Таблице.',
+		'log.item15.body': 'Фото поселений, организаций, людей и событий можно добавлять на странице или во всплывающем окне карты, но только тем, у кого есть ключ загрузки; записи ведутся в Google Таблице.',
 
 		'data.eyebrow': 'Данные и методология',
 		'data.h2': 'Источники — это сердце данных',
@@ -1637,7 +1637,7 @@ export const translations = {
 		'log.item12.body': '播放移动路线时，点击底部状态栏中的城市名称即可直接跳转到该地。',
 		'log.item13.body': '聚居地详情页与地图弹窗现可显示照片及出处。',
 		'log.item14.body': '播放移动路线时，会先缩小地图，展示出发地、到达地与完整路线。',
-		'log.item15.body': '持有上传密钥的人可直接在聚居地详情页登记照片，照片信息记录在 Google 表格中。',
+		'log.item15.body': '持有上传密钥的人可在聚居地、组织、人物、事件的详情页或地图弹窗中直接登记照片，照片信息记录在 Google 表格中。',
 
 		'data.eyebrow': '数据与方法',
 		'data.h2': '出处即数据的核心',

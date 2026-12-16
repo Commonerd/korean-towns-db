@@ -3,6 +3,7 @@ import { localized } from '$lib/i18n/translations.js';
 import { renderAddressHtml, renderCertaintyGaugeHtml, renderLocationBasisHtml } from './htmlBits.js';
 import { t, typeLabel } from '$lib/i18n/store.svelte.js';
 import { getUploadKey } from '$lib/upload.js';
+import { photoKind } from '$lib/data/photoKeys.js';
 
 /* 팝업 HTML 생성 (기존 attachPopupAndEvents 의 popupContent 이식)
    AI 해설 버튼은 전역 함수 대신 data-ai-id 로 위임 처리한다. */
@@ -83,13 +84,14 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 			</figure>`
 		: '';
 
-	/* 마을 팝업에서도 사진을 등록할 수 있다. 이 브라우저에 업로드 키가 저장돼 있으면(한 번 성공한 적이 있으면)
+	/* 팝업에서도 사진을 등록할 수 있다(마을·조직·인물·사건 공통). 이 브라우저에 업로드 키가 저장돼 있으면(한 번 성공한 적이 있으면)
 	   키 칸 없이 바로, 없으면 키 입력 칸이 함께 나온다. 키는 서버(Apps Script)가 검사하므로 여기서 보이는 것만으로는
 	   아무 권한도 생기지 않는다. 실제 전송은 controller 의 data-upload-submit 위임 핸들러가 한다. */
 	const hasKey = Boolean(getUploadKey());
+	const kind = photoKind(item.type);
 	const uploadHtml =
-		item.type === '마을' && item.townId
-			? `<details class="popup-upload" data-town-id="${escapeHtml(item.townId)}">
+		kind && item.externalId
+			? `<details class="popup-upload" data-kind="${kind}" data-id="${escapeHtml(item.externalId)}">
 				<summary><i class="fa-solid fa-camera"></i> ${escapeHtml(t('upload.popupToggle'))}</summary>
 				${hasKey ? '' : `<input type="password" class="pu-key" autocomplete="off" placeholder="${escapeHtml(t('upload.key'))}">
 				<button type="button" class="pu-savekey" data-upload-savekey>${escapeHtml(t('upload.saveKey'))}</button>`}

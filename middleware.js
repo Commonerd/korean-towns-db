@@ -12,7 +12,7 @@
                    그래서 브라우저는 같은 오리진의 /track 으로만 보내고, 실제 시트 주소는
                    서버(여기)만 안다.
 
-   /upload         마을 사진 등록. 브라우저가 보낸 JSON({key, townId, credit, data})을 Apps Script
+   /upload         마을 사진 등록. 브라우저가 보낸 JSON({key, kind, id, credit, data})을 Apps Script
                    (upload-image.gs.js)로 중계한다. 키 검사·이미지 검증·시트 기록은 전부 거기서 하고,
                    여기서는 ① 같은 사이트에서 온 POST 인지 ② 크기 상한 ③ 요청 IP 첨부만 맡는다.
                    (Apps Script 주소가 클라이언트에 노출되지 않게 하려는 이유는 /track 과 같다.)
@@ -147,7 +147,9 @@ async function handleUpload(request) {
 	const body = JSON.stringify({
 		action: payload.action === 'check' ? 'check' : '', // 'check' = 키만 확인(저장 없음)
 		key: String(payload.key ?? ''),
-		townId: String(payload.townId ?? ''),
+		// 종류(town|org|prs|evt)와 시트 ID — 형식이 맞지 않으면 빈 값으로 보내 Apps Script 가 거절하게 한다
+		kind: ['town', 'org', 'prs', 'evt'].includes(payload.kind) ? payload.kind : '',
+		id: /^\w{1,12}$/.test(String(payload.id ?? '')) ? String(payload.id) : '',
 		credit: String(payload.credit ?? ''),
 		data: String(payload.data ?? ''),
 		ip: clientIp(request)

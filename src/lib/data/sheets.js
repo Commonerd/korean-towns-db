@@ -3,6 +3,7 @@ import { csvToArray, buildHeaderMap, getCol } from './csv.js';
 import { normalizePrecision, getCertaintyScore } from './precision.js';
 import { TOWN_IMAGE_IDS } from './townImages.js';
 import { safeImageUrl } from '$lib/util.js';
+import { photoKind } from './photoKeys.js';
 
 /* ⚠️ events(사건) 시트의 gid 로 교체하세요.
    구글시트에서 events 탭을 연 뒤 주소창의 `...#gid=숫자` 값을 그대로 넣으면 됩니다.
@@ -166,7 +167,7 @@ export async function loadGoogleSheetsData() {
 						   ② 없으면 static/images/towns/<town_id>.webp (npm run images 로 생성).
 						   출처·라이선스는 시트의 image_credit 칸에 적는다. */
 						image:
-							safeImageUrl(getCol(row, headerMap, 'image', '사진', '이미지'), townId) ||
+							safeImageUrl(getCol(row, headerMap, 'image', '사진', '이미지'), `town-${townId}`) ||
 							(TOWN_IMAGE_IDS.has(townId) ? `/images/towns/${townId}.webp` : ''),
 						imageCredit: getCol(row, headerMap, 'image_credit', '사진_출처', '사진출처')
 					});
@@ -278,7 +279,13 @@ export async function loadGoogleSheetsData() {
 					locationBasis: getCol(row, headerMap, 'location_basis', '위치_근거', '위치근거'),
 					isPrecise,
 					address,
-					certaintyScore: getCertaintyScore(precision)
+					certaintyScore: getCertaintyScore(precision),
+					/* 사진: 마을과 같은 규칙 — 시트 `image` 칸(URL 또는 photo:<해시>), 출처는 `image_credit` */
+					image: safeImageUrl(
+						getCol(row, headerMap, 'image', '사진', '이미지'),
+						`${photoKind(target.type)}-${externalId}`
+					),
+					imageCredit: getCol(row, headerMap, 'image_credit', '사진_출처', '사진출처')
 				};
 
 				if (target.type === '조직') {

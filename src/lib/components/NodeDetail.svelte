@@ -174,8 +174,8 @@
 			</figure>
 		{/if}
 
-		{#if node.type === '마을' && node.townId}
-			<ImageUpload townId={node.townId} {tr} />
+		{#if node.photoKind && node.photoId}
+			<ImageUpload kind={node.photoKind} id={node.photoId} {tr} />
 		{/if}
 
 		{#if node.description}

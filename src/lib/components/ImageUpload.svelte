@@ -1,9 +1,9 @@
 <script>
-	/* 마을 사진 등록 폼(상세페이지) — 업로드 키를 가진 사람만 올릴 수 있다.
+	/* 사진 등록 폼(상세페이지 — 마을·조직·인물·사건 공통) — 업로드 키를 가진 사람만 올릴 수 있다.
 	   축소·전송·키 저장은 $lib/upload.js 가 한다(지도 팝업과 공용). */
-	import { getUploadKey, clearUploadKey, uploadTownPhoto, saveKeyOnly } from '$lib/upload.js';
+	import { getUploadKey, clearUploadKey, uploadPhoto, saveKeyOnly } from '$lib/upload.js';
 
-	let { townId, tr } = $props();
+	let { kind, id, tr } = $props();
 
 	let key = $state('');
 	let keySaved = $state(false); // 이 브라우저에 저장된 키가 있는지
@@ -58,7 +58,7 @@
 		ok = false;
 		busy = true;
 		message = tr('upload.sending');
-		const res = await uploadTownPhoto({ key, townId, credit, file });
+		const res = await uploadPhoto({ key, kind, id, credit, file });
 		busy = false;
 		if (res.ok) {
 			keySaved = true;

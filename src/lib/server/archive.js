@@ -6,6 +6,7 @@ import { error } from '@sveltejs/kit';
 import { COLLECTIONS, collectionBySlug } from '$lib/data/collections.js';
 import { nodesOfType, relationsFor, summarize, yearRangeText } from '$lib/data/relationsById.js';
 import { PRECISION_INFO } from '$lib/data/precision.js';
+import { photoKind } from '$lib/data/photoKeys.js';
 import { loadNodeIndex } from '$lib/server/nodes.js';
 import {
 	translateType,
@@ -124,7 +125,9 @@ export async function loadNodePage(collectionSlug, slug, locale) {
 			movementCount: node.movements?.length || 0,
 			movements: (node.movements || []).map((movement) => ({ ...movement })),
 			locationBasis: node.locationBasis || '',
-			townId: node.type === '마을' ? String(node.townId ?? '') : '',
+			/* 사진 등록 대상 식별(종류 + 시트 ID). 사진 키는 town-1014 · org-12 · prs-3 · evt-7 */
+			photoKind: photoKind(node.type),
+			photoId: String(node.externalId ?? ''),
 			image: node.image || '',
 			imageCredit: node.imageCredit || '',
 			certaintyScore: node.certaintyScore ?? 0,

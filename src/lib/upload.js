@@ -1,4 +1,4 @@
-/* ====== 마을 사진 업로드 공용 로직 (상세페이지 폼 + 지도 팝업이 같이 쓴다) ======
+/* ====== 사진 업로드 공용 로직 (상세페이지 폼 + 지도 팝업이 같이 쓴다) — 마을·조직·인물·사건 공통 ======
    사진은 시트에 글자(base64)로 저장되므로 브라우저에서 작게 줄인다
    (긴 변 800px 이하·JPEG·약 100KB — 서버 상한은 150KB).
    키 검사·검증·시트 기록은 전부 서버(Apps Script)가 한다. 여기의 검사는 사용자에게 빨리
@@ -68,10 +68,10 @@ export async function shrinkImage(file) {
 	return { data: String(dataUrl).split(',')[1], dataUrl };
 }
 
-/* 사진 한 장 올리기. 성공하면 키를 저장한다.
+/* 사진 한 장 올리기. kind = 'town'|'org'|'prs'|'evt', id = 해당 시트의 ID. 성공하면 키를 저장한다.
    @returns {Promise<{ok: true, dataUrl: string} | {ok: false, error: string}>}
    error 는 'bad-key'|'locked'|'too-big'|'bad-image'|'no-credit'|'not-configured'|'other' */
-export async function uploadTownPhoto({ key, townId, credit, file }) {
+export async function uploadPhoto({ key, kind, id, credit, file }) {
 	if (!key?.trim()) return { ok: false, error: 'bad-key' };
 	if (!file) return { ok: false, error: 'bad-image' };
 	if (!credit?.trim()) return { ok: false, error: 'no-credit' };
@@ -87,7 +87,7 @@ export async function uploadTownPhoto({ key, townId, credit, file }) {
 		const res = await fetch('/upload', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ key: key.trim(), townId, credit: credit.trim(), data: shrunk.data })
+			body: JSON.stringify({ key: key.trim(), kind, id: String(id), credit: credit.trim(), data: shrunk.data })
 		});
 		let out = null;
 		try {

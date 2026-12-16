@@ -1,5 +1,6 @@
 /**
- * 구글시트 확장 프로그램(Apps Script) — 마을 사진 업로드 접수 (사진을 시트에 글자로 저장).
+ * 구글시트 확장 프로그램(Apps Script) — 사진 업로드 접수 (사진을 시트에 글자로 저장).
+ * 마을·조직·인물·사건 네 종류 모두 같은 방식으로 받습니다.
  *
  * ⚠️ 이 파일은 이 저장소(npm build)에서 실행되지 않습니다. 구글시트 자체의
  *    Apps Script 편집기에 통째로 복사해 넣는 참고용 코드입니다.
@@ -9,18 +10,20 @@
  *   사이트 상세페이지 "사진 등록" → /upload (루트 middleware.js 가 중계)
  *   → 이 웹앱 → ① 업로드 키 확인 ② JPEG 검증
  *   → ③ 사진을 base64 글자로 바꿔 `images` 탭에 4만 자씩 쪼개 행으로 저장
- *       (한 칸에 5만 자까지만 들어가서 쪼갠다. 열: town_id | seq | data | sha1 | time)
- *   → ④ towns 시트의 해당 마을 행 `image` 칸에 `photo:<해시>` 토큰, `image_credit` 칸에 출처 기록
+ *       (한 칸에 5만 자까지만 들어가서 쪼갠다. 열: key | seq | data | sha1 | time)
+ *       key 는 `<종류>-<ID>`: town-1014 · org-12 · prs-3 · evt-7
+ *   → ④ 그 종류 시트(마을/조직/인물/사건)의 해당 행 `image` 칸에 `photo:<해시>` 토큰, `image_credit` 칸에 출처 기록
  *   → ⑤ (auto-rebuild.gs.js 가 같은 프로젝트에 있으면) Vercel 재빌드 예약.
- *   재빌드 때 사이트가 images 탭 조각을 합쳐 /photos/<town_id>-<해시>.jpg 파일로 만듭니다.
+ *   재빌드 때 사이트가 images 탭 조각을 합쳐 /photos/<키>-<해시>.jpg 파일로 만듭니다.
  *   구글 드라이브는 쓰지 않습니다(드라이브 권한이 필요 없음).
  *
  * `action: 'check'` 요청은 키가 유효한지만 알려 주고 아무것도 저장하지 않습니다(사이트의 "키만 저장").
  *
  * 설치 방법
  * ─────────
- * 1. 시트 `towns` 탭 첫 줄(헤더)에 `image`, `image_credit` 칸이 있으면 쓰고, 없으면 자동으로 만듭니다.
- *    `images` 탭도 없으면 자동으로 만듭니다(town_id | seq | data | sha1 | time).
+ * 1. 각 종류 시트(마을·조직·인물·사건) 첫 줄(헤더)에 `image`, `image_credit` 칸이 있으면 쓰고, 없으면 자동으로 만듭니다.
+ *    시트는 이름이 아니라 아래 KINDS 의 gid(주소창 `#gid=숫자`)로 찾습니다 — 탭 이름을 바꿔도 됩니다.
+ *    `images` 탭도 없으면 자동으로 만듭니다(key | seq | data | sha1 | time).
  * 2. 업로드 키를 만듭니다. (키를 준 사람만 사진을 올릴 수 있습니다)
  *    Apps Script 좌측 톱니바퀴 "프로젝트 설정" → 맨 아래 "스크립트 속성" → 속성 추가
  *      - 속성 : UPLOAD_KEYS
@@ -46,7 +49,14 @@
  * - images 탭은 데이터 시트와 같이 공개 범위가 넓으니 비밀 사진은 올리지 마세요.
  */
 
-const TOWNS_SHEET_NAME = 'towns';
+/* 종류별 시트: gid(= sheets.js 의 targets 와 같은 값) 와 ID 칸 이름.
+   ⚠️ 시트의 gid 가 다르면 여기를 고치세요(시트 주소창 `#gid=숫자`). */
+const KINDS = {
+	town: { gid: 0, idHeaders: ['town_id'] },
+	org: { gid: 1633831664, idHeaders: ['org_id'] },
+	prs: { gid: 997795861, idHeaders: ['prs_id', 'prs_is'] },
+	evt: { gid: 1560552606, idHeaders: ['evt_id'] }
+};
 const LOG_SHEET_NAME = 'upload_log';
 const IMAGES_SHEET_NAME = 'images';
 const MAX_BYTES = 150 * 1024;
@@ -87,8 +97,11 @@ function handleUpload_(req) {
 	// 사이트의 "키만 저장" — 키가 유효한지만 알려 주고 아무것도 저장하지 않는다
 	if (req.action === 'check') return { ok: true };
 
-	const townId = String(req.townId || '').trim();
-	if (!/^\d{1,9}$/.test(townId)) return { ok: false, error: 'bad-town' };
+	// 종류와 ID (예전 클라이언트의 townId 도 마을로 받아 준다)
+	const kind = String(req.kind || (req.townId ? 'town' : '')).trim();
+	const id = String(req.id || req.townId || '').trim();
+	if (!KINDS[kind] || !/^\w{1,12}$/.test(id)) return { ok: false, error: 'bad-town' };
+	const photoKey = kind + '-' + id;
 
 	const credit = String(req.credit || '').trim().slice(0, 300);
 	if (!credit) return { ok: false, error: 'no-credit' };
@@ -104,15 +117,17 @@ function handleUpload_(req) {
 	if (bytes.length > MAX_BYTES) return { ok: false, error: 'too-big' };
 	if (sniffMime_(bytes) !== 'image/jpeg') return { ok: false, error: 'bad-image' };
 
-	// 마을 행 찾기
-	const sheet = townsSheet_();
+	// 해당 종류 시트에서 행 찾기
+	const sheet = sheetByGid_(KINDS[kind].gid);
+	if (!sheet) return { ok: false, error: 'server', message: kind + ' 시트(gid ' + KINDS[kind].gid + ')를 찾을 수 없습니다' };
 	const table = sheet.getDataRange().getValues();
 	const header = table[0].map((h) => String(h).trim().toLowerCase());
-	const idCol = header.indexOf('town_id');
-	if (idCol < 0) return { ok: false, error: 'server', message: 'town_id 칸이 없습니다' };
+	let idCol = -1;
+	for (let k = 0; k < KINDS[kind].idHeaders.length && idCol < 0; k++) idCol = header.indexOf(KINDS[kind].idHeaders[k]);
+	if (idCol < 0) return { ok: false, error: 'server', message: KINDS[kind].idHeaders[0] + ' 칸이 없습니다' };
 	let rowIndex = -1;
 	for (let i = 1; i < table.length; i++) {
-		if (String(table[i][idCol]).trim() === townId) {
+		if (String(table[i][idCol]).trim() === id) {
 			rowIndex = i + 1; // 1-based
 			break;
 		}
@@ -127,16 +142,16 @@ function handleUpload_(req) {
 
 	// images 탭: 이 마을의 이전 조각을 지우고 새로 쌓는다
 	const imgSheet = imagesSheet_();
-	replaceChunks_(imgSheet, townId, hash, chunks);
+	replaceChunks_(imgSheet, photoKey, hash, chunks);
 
-	// towns 시트: 토큰과 출처
+	// 해당 종류 시트: 토큰과 출처
 	const imageCol = ensureColumn_(sheet, header, 'image');
 	const creditCol = ensureColumn_(sheet, header, 'image_credit');
 	sheet.getRange(rowIndex, imageCol).setValue('photo:' + hash);
 	sheet.getRange(rowIndex, creditCol).setValue(credit);
 	const url = 'photo:' + hash;
 
-	logUpload_(uploader, townId, url, ip);
+	logUpload_(uploader, photoKey, url, ip);
 
 	// 스크립트가 시트를 고쳐도 onChange 트리거는 울리지 않으므로 직접 재빌드 예약
 	// (auto-rebuild.gs.js 를 같은 프로젝트에 넣었을 때만 동작)
@@ -191,28 +206,41 @@ function imagesSheet_() {
 	let sheet = ss.getSheetByName(IMAGES_SHEET_NAME);
 	if (!sheet) {
 		sheet = ss.insertSheet(IMAGES_SHEET_NAME);
-		sheet.appendRow(['town_id', 'seq', 'data', 'sha1', 'time']);
+		sheet.appendRow(['key', 'seq', 'data', 'sha1', 'time']);
 		// 아주 긴 글자 칸이 시트를 어지럽히지 않게 자동 줄바꿈을 끈다
 		sheet.getRange('C:C').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+	} else if (String(sheet.getRange('A1').getValue()).trim() === 'town_id') {
+		// 예전(마을만 지원하던) 형식 → key 로 바꾸고 기존 값 앞에 town- 을 붙인다
+		sheet.getRange('A1').setValue('key');
+		const last = sheet.getLastRow();
+		if (last >= 2) {
+			const range = sheet.getRange(2, 1, last - 1, 1);
+			range.setNumberFormat('@');
+			range.setValues(
+				range.getValues().map(function (r) {
+					return [/^\d+$/.test(String(r[0]).trim()) ? 'town-' + String(r[0]).trim() : String(r[0])];
+				})
+			);
+		}
 	}
 	return sheet;
 }
 
-function replaceChunks_(sheet, townId, hash, chunks) {
+function replaceChunks_(sheet, photoKey, hash, chunks) {
 	// 이전 조각 삭제 (아래에서 위로 — 행 번호가 밀리지 않게)
 	const last = sheet.getLastRow();
 	if (last >= 2) {
 		const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
 		for (let i = ids.length - 1; i >= 0; i--) {
-			if (String(ids[i][0]).trim() === townId) sheet.deleteRow(i + 2);
+			if (String(ids[i][0]).trim() === photoKey) sheet.deleteRow(i + 2);
 		}
 	}
 	const now = new Date();
 	const rows = chunks.map(function (c, i) {
-		return [townId, i + 1, c, hash, now];
+		return [photoKey, i + 1, c, hash, now];
 	});
 	const start = Math.max(sheet.getLastRow(), 1) + 1;
-	// town_id·data·sha1 은 텍스트 서식으로 기록한다.
+	// key·data·sha1 은 텍스트 서식으로 기록한다.
 	//  - data 조각이 '+' 로 시작하면 시트가 수식으로 해석할 수 있다
 	//  - sha1 앞 8자리가 숫자뿐이면 앞의 0 이 사라질 수 있다
 	[1, 3, 4].forEach(function (col) {
@@ -238,9 +266,12 @@ function sniffMime_(b) {
 
 /* ---------- 시트 ---------- */
 
-function townsSheet_() {
-	const ss = SpreadsheetApp.getActive();
-	return ss.getSheetByName(TOWNS_SHEET_NAME) || ss.getSheets()[0];
+function sheetByGid_(gid) {
+	const sheets = SpreadsheetApp.getActive().getSheets();
+	for (let i = 0; i < sheets.length; i++) {
+		if (sheets[i].getSheetId() === gid) return sheets[i];
+	}
+	return null;
 }
 
 /** header(소문자 배열)에서 칸을 찾고 없으면 맨 끝에 만든다. 1-based 열 번호를 돌려준다. */
@@ -253,14 +284,14 @@ function ensureColumn_(sheet, header, name) {
 	return col;
 }
 
-function logUpload_(who, townId, url, ip) {
+function logUpload_(who, photoKey, url, ip) {
 	const ss = SpreadsheetApp.getActive();
 	let sheet = ss.getSheetByName(LOG_SHEET_NAME);
 	if (!sheet) {
 		sheet = ss.insertSheet(LOG_SHEET_NAME);
-		sheet.appendRow(['time', 'who', 'town_id', 'url', 'ip']);
+		sheet.appendRow(['time', 'who', 'key', 'url', 'ip']);
 	}
-	sheet.appendRow([new Date(), who, townId, url, ip]);
+	sheet.appendRow([new Date(), who, photoKey, url, ip]);
 }
 
 function json_(obj) {

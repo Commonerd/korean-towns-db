@@ -12,7 +12,7 @@ import { building, dev } from '$app/environment';
 import { spreadsheetId } from '$lib/config.js';
 import { loadGoogleSheetsData } from '$lib/data/sheets.js';
 import { buildIndex } from '$lib/data/relationsById.js';
-import { resolveTownPhotos } from '$lib/server/photos.js';
+import { resolveNodePhotos } from '$lib/server/photos.js';
 
 /* 빌드 시각(YYYY-MM-DD). 모듈이 처음 로드될 때 한 번만 확정되므로 빌드 전체가 같은 값을
    공유한다. GeoJSON 내보내기의 `generated` 필드와 다운로드 파일명이 어긋나지 않게 하려고
@@ -52,8 +52,8 @@ async function fetchNodes() {
 				'시트가 "링크가 있는 모든 사용자에게 공개"인지, gid 가 맞는지 확인하세요.'
 		);
 	}
-	// 시트에 글자로 저장된 사진(photo:<해시>)은 실제로 복원되는 것만 남긴다
-	return resolveTownPhotos(nodes);
+	// 시트에 글자로 저장된 사진(photo:<해시>)은 실제로 복원되는 것만 남긴다 (마을·조직·인물·사건 공통)
+	return resolveNodePhotos(nodes);
 }
 
 /* 빌드 중이면 빌드를 세우고, dev 서버에서는 경고만 남기고 빈 목록으로 계속 간다. */

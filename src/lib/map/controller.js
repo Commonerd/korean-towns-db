@@ -16,7 +16,8 @@ import { filterData } from '$lib/data/filter.js';
 import { localized, translate } from '$lib/i18n/translations.js';
 import { escapeHtml } from '$lib/util.js';
 import { Movement3DLayer } from './movement3d.js';
-import { getUploadKey, clearUploadKey, uploadTownPhoto, saveKeyOnly } from '$lib/upload.js';
+import { getUploadKey, clearUploadKey, uploadPhoto, saveKeyOnly } from '$lib/upload.js';
+import { photoKind } from '$lib/data/photoKeys.js';
 
 const WORLD_BBOX = [-180, -85, 180, 85];
 
@@ -1277,7 +1278,7 @@ export class MapController {
 		say(translate(this.locale, 'upload.keySaved'), true);
 	}
 
-	/* 팝업의 "사진 등록" — 이 브라우저에 저장된 업로드 키로 올린다(상세페이지 폼과 같은 $lib/upload.js). */
+	/* 팝업의 "사진 등록"(마을·조직·인물·사건 공통) — 저장된/입력한 업로드 키로 올린다(상세페이지 폼과 같은 $lib/upload.js). */
 	async _handlePopupUpload(btn) {
 		const box = btn.closest('.popup-upload');
 		if (!box || btn.disabled) return;
@@ -1287,7 +1288,7 @@ export class MapController {
 			msg.textContent = text;
 			msg.classList.toggle('ok', ok);
 		};
-		const townId = box.dataset.townId;
+		const { kind, id } = box.dataset;
 		// 저장된 키가 있으면 그것을, 없으면 팝업에서 입력한 키를 쓴다(성공하면 uploadTownPhoto 가 저장)
 		const storedKey = getUploadKey();
 		const key = storedKey || box.querySelector('.pu-key')?.value.trim() || '';
@@ -1297,7 +1298,7 @@ export class MapController {
 		say(translate(this.locale, 'upload.sending'));
 		const credit = box.querySelector('.pu-credit')?.value || '';
 		const file = box.querySelector('.pu-file')?.files?.[0] || null;
-		const res = await uploadTownPhoto({ key, townId, credit, file });
+		const res = await uploadPhoto({ key, kind, id, credit, file });
 		btn.disabled = false;
 
 		if (!res.ok) {
@@ -1322,10 +1323,10 @@ export class MapController {
 		}
 		if (img) img.src = res.dataUrl;
 		// 같은 팝업을 다시 열어도 보이도록 메모리상 데이터에도 반영
-		const town = this.rawData.find((d) => d.type === '마을' && String(d.townId) === String(townId));
-		if (town) {
-			town.image = res.dataUrl;
-			town.imageCredit = credit.trim();
+		const node = this.rawData.find((d) => photoKind(d.type) === kind && String(d.externalId) === String(id));
+		if (node) {
+			node.image = res.dataUrl;
+			node.imageCredit = credit.trim();
 		}
 		const f = box.querySelector('.pu-file');
 		if (f) f.value = '';
