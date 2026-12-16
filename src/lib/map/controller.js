@@ -268,6 +268,7 @@ export class MapController {
 		this._movement3D = new Movement3DLayer();
 		this.map.addLayer(this._movement3D);
 		this._ensureGpuLayers();
+		this._ensureMovementEndpointLayers();
 		this._ensureCoordLayer();
 
 		ensureIconImages(this.map).then(() => {
@@ -1001,6 +1002,7 @@ export class MapController {
 		this._movementSequence = [];
 		this._movementIndex = -1;
 		this._movementSeek = null;
+		this._setMovementEndpoints([]);
 		this.onMovementProgress(null);
 		if (wasPlaying) { this._clearPendingPopup(); this._closeAdHocPopup(); this.scheduleRender(); }
 	}
@@ -1111,7 +1113,7 @@ export class MapController {
 				});
 			};
 
-			const focusNext = (jumped = false) => {
+			const focusNext = (jumped = false, pitch = null) => {
 				const s = step;
 				if (!alive(s)) return;
 				const target = sequence[index];
@@ -1146,6 +1148,8 @@ export class MapController {
 					zoom: ZOOM_DETAIL_THRESHOLD + 2,
 					essential: true
 				};
+				// 전체 경로 보기에서 pitch 0 으로 내려왔다면 원래 기울기로 되돌린다
+				if (pitch != null) flyOptions.pitch = pitch;
 				if (index === 0 || jumped) {
 					// 재생 시작 시 카메라는 인물 마커 위치에 있어, 첫 마을까지의 거리가
 					// 이후 마을 간 이동보다 훨씬 먼 경우가 많다. 고정 duration으로 압축하면
@@ -1171,11 +1175,76 @@ export class MapController {
 				// ⚠️ flyTo 를 새로 걸기 전에 멈춰야 한다 — 비행 중에 flyTo 를 부르면 내부 stop()
 				//    이 moveend 를 쏘고, 막 등록한 다음 단계 핸들러가 도착 전에 불려 버린다.
 				this.map.stop();
+				this._setMovementEndpoints([]);
 				index = i;
 				focusNext(true);
 			};
 
-			focusNext();
+			/* ① 전체 경로 보기 — 줌인 재생에 들어가기 전에, 지도를 멀리 빼서
+			   출발지·도착지와 이동 경로 전체를 한눈에 먼저 보여 준다.
+			   (경로선은 인물 선택 시 이미 그려져 있고, 여기서는 출발·도착 표시만 얹는다.) */
+			const OVERVIEW_FIT_MS = 1600;
+			const OVERVIEW_HOLD_MS = 1800;
+			const OVERVIEW_MAX_ZOOM = 6;
+			const runOverview = () => {
+				const s = step;
+				if (!alive(s)) return;
+				const coordOf = (town) => [Number(town.lng), Number(town.lat)];
+				const first = sequence[0].town;
+				const last = sequence[sequence.length - 1].town;
+				const endpoint = (town, kind) => ({
+					type: 'Feature',
+					properties: {
+						kind,
+						label: `${translate(this.locale, kind === 'start' ? 'movement.origin' : 'movement.destination')} · ${this._label(town)}`
+					},
+					geometry: { type: 'Point', coordinates: coordOf(town) }
+				});
+				this._setMovementEndpoints([
+					{
+						type: 'Feature',
+						properties: { kind: 'route' },
+						geometry: { type: 'LineString', coordinates: sequence.map(({ town }) => coordOf(town)) }
+					},
+					...(first.townId === last.townId
+						? [endpoint(first, 'start')]
+						: [endpoint(first, 'start'), endpoint(last, 'end')])
+				]);
+				emitProgress(0, 'overview');
+
+				const bounds = new maplibregl.LngLatBounds();
+				sequence.forEach(({ town }) => bounds.extend(coordOf(town)));
+				const prevPitch = this.map.getPitch();
+
+				let done = false;
+				const proceed = () => {
+					if (done) return;
+					done = true;
+					this.map.off('moveend', onFit);
+					if (!alive(s)) return;
+					this._movementFocusTimer = setTimeout(() => {
+						if (!alive(s)) return;
+						this._setMovementEndpoints([]);
+						// 평면 모드로 바뀌었다면(첫 재생) 0, 지형 모드면 원래 기울기로 복귀
+						focusNext(false, this.map.getTerrain() ? prevPitch : 0);
+					}, OVERVIEW_HOLD_MS);
+				};
+				const onFit = () => proceed();
+				this.map.once('moveend', onFit);
+				// 이미 그 화면이라 moveend 가 안 오는 경우를 대비한 안전장치
+				this._movementFocusTimer = setTimeout(proceed, OVERVIEW_FIT_MS + 1500);
+
+				this.map.fitBounds(bounds, {
+					padding: { top: 110, bottom: 170, left: 70, right: 70 },
+					maxZoom: OVERVIEW_MAX_ZOOM,
+					pitch: 0,
+					bearing: 0,
+					duration: OVERVIEW_FIT_MS,
+					essential: true
+				});
+			};
+
+			runOverview();
 		}
 
 		/** 이동 상태바에서 특정 정류장(도시)을 눌렀을 때 — 재생 중일 때만 동작한다. */
@@ -1588,6 +1657,63 @@ export class MapController {
 				}
 			});
 		}
+	}
+
+	/* 이동 경로 재생 첫 단계(전체 경로 보기)에서만 켜지는 출발·도착 표시.
+	   점 + "출발 · 이름" 라벨. 재생이 줌인을 시작하거나 끝나면 비운다. */
+	_ensureMovementEndpointLayers() {
+		if (this.map.getSource('movement-endpoints')) return;
+		this.map.addSource('movement-endpoints', {
+			type: 'geojson',
+			data: { type: 'FeatureCollection', features: [] }
+		});
+		this.map.addLayer({
+			id: 'movement-endpoints-line',
+			type: 'line',
+			source: 'movement-endpoints',
+			filter: ['==', ['get', 'kind'], 'route'],
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: { 'line-color': '#14532d', 'line-width': 4, 'line-opacity': 0.85, 'line-dasharray': [1.5, 1.5] }
+		});
+		this.map.addLayer({
+			id: 'movement-endpoints-dot',
+			type: 'circle',
+			source: 'movement-endpoints',
+			filter: ['!=', ['get', 'kind'], 'route'],
+			paint: {
+				'circle-radius': 9,
+				'circle-color': ['case', ['==', ['get', 'kind'], 'start'], '#14532d', '#b91c1c'],
+				'circle-stroke-color': '#ffffff',
+				'circle-stroke-width': 3
+			}
+		});
+		this.map.addLayer({
+			id: 'movement-endpoints-label',
+			type: 'symbol',
+			source: 'movement-endpoints',
+			filter: ['!=', ['get', 'kind'], 'route'],
+			layout: {
+				'text-field': ['get', 'label'],
+				'text-size': 14,
+				'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+				'text-anchor': 'top',
+				'text-offset': [0, 1.1],
+				'text-allow-overlap': true,
+				'text-ignore-placement': true
+			},
+			paint: {
+				'text-color': '#0f172a',
+				'text-halo-color': '#ffffff',
+				'text-halo-width': 2.2
+			}
+		});
+	}
+
+	_setMovementEndpoints(features = []) {
+		const src = this.map?.getSource('movement-endpoints');
+		if (src) src.setData({ type: 'FeatureCollection', features });
+		// 켜져 있는 동안 DOM 마커(클러스터 등)를 흐리게 해 출발·도착 라벨이 가려지지 않게 한다
+		this.map?.getContainer()?.classList.toggle('movement-overview', features.length > 0);
 	}
 
 	/* GPU 마커 소스/레이어 존재 보장 (createMapStyle 에 이미 포함되어 있으므로 방어용) */

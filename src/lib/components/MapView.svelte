@@ -1,6 +1,7 @@
 <script>
     import { onMount } from 'svelte';
     import { createMapStyle } from '$lib/map/mapStyle.js';
+    import { translate } from '$lib/i18n/translations.js';
     import 'maplibre-gl/dist/maplibre-gl.css';
     import '$lib/map/map.css';
 
@@ -509,7 +510,7 @@
     <div class="movement-status" role="status" aria-live="polite">
         <div class="movement-status__header">
             <strong>{movementProgress.name}</strong>
-            <span>{Math.min(movementProgress.currentIndex + 1, movementProgress.sequence.length)} / {movementProgress.sequence.length}</span>
+            <span>{movementProgress.phase === 'overview' ? translate(locale, 'movement.overview') : `${Math.min(movementProgress.currentIndex + 1, movementProgress.sequence.length)} / ${movementProgress.sequence.length}`}</span>
         </div>
         <div class="movement-status__track">
             <div class="movement-status__progress" style:width={`${movementProgress.sequence.length <= 1 ? 0 : (movementProgress.currentIndex / (movementProgress.sequence.length - 1)) * 100}%`}></div>

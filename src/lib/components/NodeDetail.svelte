@@ -1,9 +1,10 @@
 <script>
 	/* 노드 상세 페이지 본문 — 한국어(/towns/<slug>/)와 언어별(/en/towns/<slug>/) 라우트가 공유한다. */
 	import ArchiveShell from './ArchiveShell.svelte';
+	import ImageUpload from './ImageUpload.svelte';
 	import { absUrl } from '$lib/config.js';
 	import { certaintyColor } from '$lib/data/precision.js';
-	import { jsonLdScript, linkify } from '$lib/util.js';
+	import { jsonLdScript, linkify, isAbsoluteUrl } from '$lib/util.js';
 	import { translate, translateType } from '$lib/i18n/translations.js';
 	import { localeCollectionHref, PAGE_LOCALES } from '$lib/data/locales.js';
 
@@ -132,7 +133,7 @@
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={node.summary} />
 	<meta property="og:url" content={canonical} />
-	<meta property="og:image" content={absUrl(node.image || '/resources/images/koreantown1.png')} />
+	<meta property="og:image" content={node.image && isAbsoluteUrl(node.image) ? node.image : absUrl(node.image || '/resources/images/koreantown1.png')} />
 	<meta name="twitter:card" content="summary_large_image" />
 	{#if hasCoords}
 		<meta name="geo.position" content="{node.lat};{node.lng}" />
@@ -171,6 +172,10 @@
 					<figcaption>{tr('common.photo')}: {@html linkify(node.imageCredit)}</figcaption>
 				{/if}
 			</figure>
+		{/if}
+
+		{#if node.type === '마을' && node.townId}
+			<ImageUpload townId={node.townId} {tr} />
 		{/if}
 
 		{#if node.description}

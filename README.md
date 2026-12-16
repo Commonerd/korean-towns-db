@@ -355,3 +355,22 @@ src/
 - **`VITE_CARTO_API_KEY` 가 아직 미설정 상태입니다.** 빌드는 되지만 배포 사이트의
   다크모드·지도 모드 라벨없음 보기는 지도 대신 "API KEY REQUIRED" 워터마크만 보여줍니다.
   [carto.com](https://carto.com/) 무료 계정에서 키를 받아 Vercel 환경변수에 등록하세요.
+
+
+---
+
+## 마을 사진
+
+사진은 두 경로로 들어오고, 시트 `image` 칸이 있으면 그것이 우선입니다.
+
+1. **사이트에서 직접 등록 (업로드 키 필요)** — 마을 상세페이지의 "사진 등록 · 교체"에서
+   업로드 키·사진·출처를 넣으면, 브라우저가 사진을 줄여 `/upload` 로 보냅니다.
+   루트 `middleware.js` 가 Apps Script(`scripts/google-apps-script/upload-image.gs.js`)로 중계하고,
+   Apps Script 가 키 확인 → 형식 검증 → 구글 드라이브 저장 → 시트 `image`·`image_credit` 칸 기록 →
+   재빌드 예약까지 처리합니다. 재빌드가 끝나면 사이트에 반영됩니다.
+   - 설치: `upload-image.gs.js` 상단 주석 참고. Vercel 환경변수 `UPLOAD_URL` 에 웹앱 주소를 넣습니다.
+   - **키 관리**: Apps Script 스크립트 속성 `UPLOAD_KEYS`(`키:이름,키:이름`). 키를 준 사람만 올릴 수 있고,
+     회수는 항목을 지우면 됩니다. 키는 저장소·Vercel·공개 시트 어디에도 두지 않습니다.
+   - 로컬에서 시험하려면 `.env.local` 에 `UPLOAD_DEV_PROXY=<목업 서버 주소>` (dev 서버에는 middleware 가 없음).
+2. **파일로 직접 넣기** — `images-src/towns/<town_id>.jpg` 를 두고 `npm run images` →
+   `static/images/towns/<town_id>.webp` 와 `src/lib/data/townImages.js` 를 커밋합니다.

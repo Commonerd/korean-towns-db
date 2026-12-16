@@ -2,6 +2,7 @@ import { spreadsheetId } from '$lib/config.js';
 import { csvToArray, buildHeaderMap, getCol } from './csv.js';
 import { normalizePrecision, getCertaintyScore } from './precision.js';
 import { TOWN_IMAGE_IDS } from './townImages.js';
+import { safeImageUrl } from '$lib/util.js';
 
 /* ⚠️ events(사건) 시트의 gid 로 교체하세요.
    구글시트에서 events 탭을 연 뒤 주소창의 `...#gid=숫자` 값을 그대로 넣으면 됩니다.
@@ -160,9 +161,12 @@ export async function loadGoogleSheetsData() {
 						locationPrecision: precision,
 						locationBasis: getCol(row, headerMap, 'location_basis', '위치_근거', '위치근거'),
 						certaintyScore: getCertaintyScore(precision),
-						/* 사진은 static/images/towns/<town_id>.webp (npm run images 로 생성).
+						/* 사진: ① 시트 `image` 칸의 URL(사이트 "사진 등록"으로 올리면 Apps Script 가 채운다)
+						   ② 없으면 static/images/towns/<town_id>.webp (npm run images 로 생성).
 						   출처·라이선스는 시트의 image_credit 칸에 적는다. */
-						image: TOWN_IMAGE_IDS.has(townId) ? `/images/towns/${townId}.webp` : '',
+						image:
+							safeImageUrl(getCol(row, headerMap, 'image', '사진', '이미지')) ||
+							(TOWN_IMAGE_IDS.has(townId) ? `/images/towns/${townId}.webp` : ''),
 						imageCredit: getCol(row, headerMap, 'image_credit', '사진_출처', '사진출처')
 					});
 					townsById.set(townId,updatedData[updatedData.length - 1]);

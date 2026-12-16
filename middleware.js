@@ -12,15 +12,25 @@
                    그래서 브라우저는 같은 오리진의 /track 으로만 보내고, 실제 시트 주소는
                    서버(여기)만 안다.
 
+   /upload         마을 사진 등록. 브라우저가 보낸 JSON({key, townId, credit, data})을 Apps Script
+                   (upload-image.gs.js)로 중계한다. 키 검사·이미지 검증·시트 기록은 전부 거기서 하고,
+                   여기서는 ① 같은 사이트에서 온 POST 인지 ② 크기 상한 ③ 요청 IP 첨부만 맡는다.
+                   (Apps Script 주소가 클라이언트에 노출되지 않게 하려는 이유는 /track 과 같다.)
+
    ⚠️ 이건 "차단"이 아니라 "기록"이다. 실제 DDoS 방어는 Vercel 이 플랫폼 차원에서
       기본 제공하는 공격 방어에 맡기고, 여기서는 이상 트래픽을 나중에 시트에서 눈으로
       확인할 수 있게 IP·출처를 남기는 것까지만 한다. */
 
-export const config = { matcher: ['/nodes.geojson', '/track'] };
+export const config = { matcher: ['/nodes.geojson', '/track', '/upload'] };
 
 /* 시트(Apps Script 웹앱) 주소. 클라이언트에 노출되지 않으므로 VITE_ 접두어가 필요 없다.
    이미 VITE_TRACK_URL 로 등록해 뒀다면 그대로 인식한다. */
 const TRACK_URL = process.env.TRACK_URL || process.env.VITE_TRACK_URL || '';
+
+/* 사진 업로드를 받을 Apps Script 웹앱 주소 (서버 전용 — VITE_ 접두어 금지) */
+const UPLOAD_URL = process.env.UPLOAD_URL || '';
+/* base64 로 부풀려진 본문 상한. 클라이언트는 1.2MB 안팎으로 줄여 보내고, Apps Script 가 3MB 로 다시 막는다. */
+const UPLOAD_MAX_BODY = 4 * 1024 * 1024;
 
 /* 사이트에서 보내는 클릭 이벤트만 받는다(임의 문자열로 시트를 더럽히지 못하게). */
 const CLIENT_EVENTS = ['download-file', 'copy-url'];
@@ -40,6 +50,8 @@ const UA_TOOLS = [
 
 export default function middleware(request, context) {
 	const url = new URL(request.url);
+
+	if (url.pathname === '/upload') return handleUpload(request);
 
 	if (url.pathname === '/track') {
 		const event = url.searchParams.get('event') || '';
@@ -95,3 +107,64 @@ function hostOf(value) {
 	}
 }
  
+
+function jsonResponse(body, status = 200) {
+	return new Response(JSON.stringify(body), {
+		status,
+		headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+	});
+}
+
+/* 사진 업로드 중계. 여기서 키를 검사하지는 않는다 — 키는 Apps Script 스크립트 속성에만 있다. */
+async function handleUpload(request) {
+	if (request.method !== 'POST') return jsonResponse({ ok: false, error: 'method' }, 405);
+	if (!UPLOAD_URL) return jsonResponse({ ok: false, error: 'not-configured' }, 503);
+
+	// 다른 사이트의 페이지가 이 중계를 쓰지 못하게: Origin 이 이 사이트와 같을 때만 통과
+	const origin = hostOf(request.headers.get('origin'));
+	if (!origin || origin !== hostOf(request.url)) {
+		return jsonResponse({ ok: false, error: 'forbidden' }, 403);
+	}
+
+	const declared = Number(request.headers.get('content-length') || 0);
+	if (declared > UPLOAD_MAX_BODY) return jsonResponse({ ok: false, error: 'too-big' }, 413);
+
+	let text;
+	try {
+		text = await request.text();
+	} catch {
+		return jsonResponse({ ok: false, error: 'bad-request' }, 400);
+	}
+	if (text.length > UPLOAD_MAX_BODY) return jsonResponse({ ok: false, error: 'too-big' }, 413);
+
+	let payload;
+	try {
+		payload = JSON.parse(text);
+	} catch {
+		return jsonResponse({ ok: false, error: 'bad-request' }, 400);
+	}
+	// 필요한 필드만 골라 보낸다(임의 필드가 Apps Script 로 넘어가지 않게). ip 는 서버가 붙인다.
+	const body = JSON.stringify({
+		key: String(payload.key ?? ''),
+		townId: String(payload.townId ?? ''),
+		credit: String(payload.credit ?? ''),
+		data: String(payload.data ?? ''),
+		ip: clientIp(request)
+	});
+
+	try {
+		// Apps Script 는 302 로 결과를 돌려주므로 redirect 를 따라간다(기본값).
+		const res = await fetch(UPLOAD_URL, {
+			method: 'POST',
+			headers: { 'content-type': 'text/plain;charset=utf-8' },
+			body
+		});
+		const out = await res.text();
+		return new Response(out, {
+			status: res.ok ? 200 : 502,
+			headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
+		});
+	} catch {
+		return jsonResponse({ ok: false, error: 'upstream' }, 502);
+	}
+}

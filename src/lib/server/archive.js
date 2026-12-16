@@ -124,6 +124,7 @@ export async function loadNodePage(collectionSlug, slug, locale) {
 			movementCount: node.movements?.length || 0,
 			movements: (node.movements || []).map((movement) => ({ ...movement })),
 			locationBasis: node.locationBasis || '',
+			townId: node.type === '마을' ? String(node.townId ?? '') : '',
 			image: node.image || '',
 			imageCredit: node.imageCredit || '',
 			certaintyScore: node.certaintyScore ?? 0,

@@ -46,3 +46,26 @@ export function jsonLdScript(obj) {
 	);
 	return `<script type="application/ld+json">${json}<\/script>`;
 }
+
+/* 시트 `image` 칸의 값을 그대로 <img src> 에 넣지 않도록 거른다.
+   사이트 안 경로(/images/…) 또는 https:// 만 허용 — javascript: · data: · http: 는 버린다. */
+export function safeImageUrl(value) {
+	const v = String(value ?? '').trim();
+	if (!v) return '';
+	if (/^\/images\/[\w./-]+$/.test(v)) return v;
+	if (/^https:\/\/[^\s<>"']+$/i.test(v)) return v;
+	return '';
+}
+
+/* 구글 이미지 서버(lh3.googleusercontent.com/d/<id>=w1200) 주소는 끝의 =w숫자 로 크기를 바꿀 수
+   있다. 팝업 썸네일 등 작게 쓸 때 전송량을 줄인다. 그 외 주소는 그대로 돌려준다. */
+export function imageSized(url, width) {
+	return /^https:\/\/lh3\.googleusercontent\.com\//.test(url ?? '')
+		? url.replace(/=w\d+.*$/, '') + `=w${width}`
+		: url;
+}
+
+/* og:image 같은 곳에 쓸 절대 주소 — 이미 https:// 면 그대로, 사이트 경로면 호출자가 absUrl 로 감싼다 */
+export function isAbsoluteUrl(url) {
+	return /^https?:\/\//i.test(url ?? '');
+}

@@ -329,3 +329,10 @@
 	margin-right: 3px;
 	margin-top: 3px;
 }
+
+/* 이동 경로 '전체 경로 보기' 동안 클러스터·마커를 흐리게 — 출발/도착 라벨과 경로선이 보이게 */
+.movement-overview .maplibregl-marker {
+	opacity: 0.18;
+	transition: opacity 0.3s ease;
+	pointer-events: none;
+}

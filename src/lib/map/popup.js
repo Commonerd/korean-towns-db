@@ -1,4 +1,4 @@
-import { escapeHtml, linkify } from '$lib/util.js';
+import { escapeHtml, linkify, imageSized } from '$lib/util.js';
 import { localized } from '$lib/i18n/translations.js';
 import { renderAddressHtml, renderCertaintyGaugeHtml, renderLocationBasisHtml } from './htmlBits.js';
 import { t, typeLabel } from '$lib/i18n/store.svelte.js';
@@ -77,7 +77,7 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 
 	const photoHtml = item.image
 		? `<figure class="popup-photo">
-				<img src="${escapeHtml(item.image)}" alt="${escapeHtml(dispName(item))}" loading="lazy" decoding="async">
+				<img src="${escapeHtml(imageSized(item.image, 480))}" alt="${escapeHtml(dispName(item))}" loading="lazy" decoding="async">
 				${item.imageCredit ? `<figcaption>${escapeHtml(t('common.photo'))}: ${linkify(item.imageCredit)}</figcaption>` : ''}
 			</figure>`
 		: '';
