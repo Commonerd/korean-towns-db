@@ -161,11 +161,12 @@ export async function loadGoogleSheetsData() {
 						locationPrecision: precision,
 						locationBasis: getCol(row, headerMap, 'location_basis', '위치_근거', '위치근거'),
 						certaintyScore: getCertaintyScore(precision),
-						/* 사진: ① 시트 `image` 칸의 URL(사이트 "사진 등록"으로 올리면 Apps Script 가 채운다)
+						/* 사진: ① 시트 `image` 칸 — URL, 또는 사이트 "사진 등록"이 남긴 `photo:<해시>` 토큰
+						   (조각은 images 탭, 파일 복원은 빌드 때 server/photos.js)
 						   ② 없으면 static/images/towns/<town_id>.webp (npm run images 로 생성).
 						   출처·라이선스는 시트의 image_credit 칸에 적는다. */
 						image:
-							safeImageUrl(getCol(row, headerMap, 'image', '사진', '이미지')) ||
+							safeImageUrl(getCol(row, headerMap, 'image', '사진', '이미지'), townId) ||
 							(TOWN_IMAGE_IDS.has(townId) ? `/images/towns/${townId}.webp` : ''),
 						imageCredit: getCol(row, headerMap, 'image_credit', '사진_출처', '사진출처')
 					});

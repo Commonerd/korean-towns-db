@@ -77,7 +77,7 @@ export function buildPopupHtml(item, rawData, locale = 'ko') {
 
 	const photoHtml = item.image
 		? `<figure class="popup-photo">
-				<img src="${escapeHtml(imageSized(item.image, 480))}" alt="${escapeHtml(dispName(item))}" loading="lazy" decoding="async">
+				<img src="${escapeHtml(imageSized(item.image, 480))}" alt="${escapeHtml(dispName(item))}" loading="lazy" decoding="async" onerror="this.closest('figure').remove()">
 				${item.imageCredit ? `<figcaption>${escapeHtml(t('common.photo'))}: ${linkify(item.imageCredit)}</figcaption>` : ''}
 			</figure>`
 		: '';

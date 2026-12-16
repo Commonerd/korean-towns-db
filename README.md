@@ -364,13 +364,19 @@ src/
 사진은 두 경로로 들어오고, 시트 `image` 칸이 있으면 그것이 우선입니다.
 
 1. **사이트에서 직접 등록 (업로드 키 필요)** — 마을 상세페이지의 "사진 등록 · 교체"에서
-   업로드 키·사진·출처를 넣으면, 브라우저가 사진을 줄여 `/upload` 로 보냅니다.
-   루트 `middleware.js` 가 Apps Script(`scripts/google-apps-script/upload-image.gs.js`)로 중계하고,
-   Apps Script 가 키 확인 → 형식 검증 → 구글 드라이브 저장 → 시트 `image`·`image_credit` 칸 기록 →
-   재빌드 예약까지 처리합니다. 재빌드가 끝나면 사이트에 반영됩니다.
+   업로드 키·사진·출처를 넣으면, 브라우저가 사진을 작게(긴 변 800px 이하·JPEG·약 100KB) 줄여 `/upload` 로 보냅니다.
+   - 루트 `middleware.js` 가 Apps Script(`scripts/google-apps-script/upload-image.gs.js`)로 중계합니다.
+   - Apps Script 가 키 확인 → JPEG 검증 → **사진을 글자(base64)로 바꿔 시트 `images` 탭에 4만 자씩 쪼개 저장**
+     (열: `town_id | seq | data | sha1 | time`) → 마을 행 `image` 칸에 `photo:<해시>`, `image_credit` 칸에 출처 기록 →
+     재빌드 예약까지 처리합니다. 구글 드라이브는 쓰지 않습니다.
+   - 재빌드 때 `src/lib/server/photos.js` 가 조각을 합쳐 `/photos/<town_id>-<해시>.jpg` 로 프리렌더합니다
+     (해시가 주소에 들어가 사진을 바꾸면 캐시도 자동 갱신). 재빌드가 끝나기 전에는 지도 팝업에서 사진이 자동으로 숨겨집니다.
    - 설치: `upload-image.gs.js` 상단 주석 참고. Vercel 환경변수 `UPLOAD_URL` 에 웹앱 주소를 넣습니다.
    - **키 관리**: Apps Script 스크립트 속성 `UPLOAD_KEYS`(`키:이름,키:이름`). 키를 준 사람만 올릴 수 있고,
      회수는 항목을 지우면 됩니다. 키는 저장소·Vercel·공개 시트 어디에도 두지 않습니다.
+     업로드 폼은 성공한 키를 그 브라우저(localStorage)에 저장해 다음부터 자동으로 채우고,
+     "저장된 키 지우기"로 지울 수 있습니다(공용 PC 용).
+   - 한계: 한 장 150KB(서버 상한). `images` 탭은 데이터 시트와 같이 공개 범위가 넓으니 비공개 사진은 올리지 마세요.
    - 로컬에서 시험하려면 `.env.local` 에 `UPLOAD_DEV_PROXY=<목업 서버 주소>` (dev 서버에는 middleware 가 없음).
 2. **파일로 직접 넣기** — `images-src/towns/<town_id>.jpg` 를 두고 `npm run images` →
    `static/images/towns/<town_id>.webp` 와 `src/lib/data/townImages.js` 를 커밋합니다.

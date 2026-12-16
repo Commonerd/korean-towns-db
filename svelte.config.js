@@ -15,7 +15,13 @@ const config = {
 			handleHttpError: 'warn',
 			// '*' = 페이지 크롤링으로 발견되는 라우트 전부.
 			// /sitemap.xml 은 어디서도 <a> 로 링크되지 않아 크롤러가 못 찾으므로 명시적으로 추가.
-			entries: ['*', '/sitemap.xml']
+			entries: ['*', '/sitemap.xml'],
+			// 업로드된 사진이 하나도 없으면 /photos/[name].jpg 는 만들 파일이 없어 "미발견 라우트" 오류가 난다.
+			// 이 라우트만 무시하고, 나머지 라우트가 빠지면 기존처럼 빌드를 실패시킨다.
+			handleUnseenRoutes: ({ routes, message }) => {
+				const missing = routes.filter((r) => r !== '/photos/[name].jpg');
+				if (missing.length) throw new Error(message);
+			}
 		},
 		paths: {
 			relative: false

@@ -1,5 +1,5 @@
 /**
- * 구글시트 확장 프로그램(Apps Script) — 마을 사진 업로드 접수.
+ * 구글시트 확장 프로그램(Apps Script) — 마을 사진 업로드 접수 (사진을 시트에 글자로 저장).
  *
  * ⚠️ 이 파일은 이 저장소(npm build)에서 실행되지 않습니다. 구글시트 자체의
  *    Apps Script 편집기에 통째로 복사해 넣는 참고용 코드입니다.
@@ -7,15 +7,18 @@
  * 흐름
  * ────
  *   사이트 상세페이지 "사진 등록" → /upload (루트 middleware.js 가 중계)
- *   → 이 웹앱 → ① 업로드 키 확인 ② 이미지 검증 ③ 구글 드라이브에 저장(링크 공개)
- *   → ④ towns 시트의 해당 마을 행 `image`·`image_credit` 칸에 URL 기록
+ *   → 이 웹앱 → ① 업로드 키 확인 ② JPEG 검증
+ *   → ③ 사진을 base64 글자로 바꿔 `images` 탭에 4만 자씩 쪼개 행으로 저장
+ *       (한 칸에 5만 자까지만 들어가서 쪼갠다. 열: town_id | seq | data | sha1 | time)
+ *   → ④ towns 시트의 해당 마을 행 `image` 칸에 `photo:<해시>` 토큰, `image_credit` 칸에 출처 기록
  *   → ⑤ (auto-rebuild.gs.js 가 같은 프로젝트에 있으면) Vercel 재빌드 예약.
- *   재빌드가 끝나면 사이트에 사진이 나타납니다.
+ *   재빌드 때 사이트가 images 탭 조각을 합쳐 /photos/<town_id>-<해시>.jpg 파일로 만듭니다.
+ *   구글 드라이브는 쓰지 않습니다(드라이브 권한이 필요 없음).
  *
  * 설치 방법
  * ─────────
- * 1. 시트 `towns` 탭 첫 줄(헤더)에 `image`, `image_credit` 칸이 있어야 합니다(없으면 자동으로 만듭니다).
- *    (선택) `image_preview` 칸을 만들어 두면 시트 셀 안에서 사진이 보이도록 =IMAGE() 수식을 넣어 줍니다.
+ * 1. 시트 `towns` 탭 첫 줄(헤더)에 `image`, `image_credit` 칸이 있으면 쓰고, 없으면 자동으로 만듭니다.
+ *    `images` 탭도 없으면 자동으로 만듭니다(town_id | seq | data | sha1 | time).
  * 2. 업로드 키를 만듭니다. (키를 준 사람만 사진을 올릴 수 있습니다)
  *    Apps Script 좌측 톱니바퀴 "프로젝트 설정" → 맨 아래 "스크립트 속성" → 속성 추가
  *      - 속성 : UPLOAD_KEYS
@@ -26,23 +29,26 @@
  * 3. 이 파일 내용을 Apps Script 프로젝트에 새 파일로 붙여넣습니다.
  *    (auto-rebuild.gs.js / track-usage.gs.js 와 같은 프로젝트에 둬도 됩니다.)
  * 4. 우측 상단 "배포" → "새 배포" → 유형 "웹 앱"
- *      - 실행 사용자 : 나          ← 드라이브·시트에 쓰는 권한이 필요합니다
+ *      - 실행 사용자 : 나          ← 시트에 쓰는 권한이 필요합니다
  *      - 액세스 권한 : 모든 사용자   ← 키 검사는 아래 코드가 합니다
- *    승인 화면에서 Drive·스프레드시트 권한을 허용하세요.
+ *    승인 화면에서 스프레드시트 권한을 허용하세요.
  * 5. 웹 앱 URL 을 Vercel 환경변수 `UPLOAD_URL` 로 넣고 재배포합니다.
  *    ⚠️ VITE_ 접두어를 붙이지 마세요(서버 middleware.js 만 읽습니다).
  * 6. 코드를 고친 뒤에는 "배포 관리 → 편집 → 새 버전 → 배포"까지 해야 반영됩니다.
  *
- * 보안
- * ────
+ * 제한·보안
+ * ────────
+ * - 사진은 JPEG 만, 디코딩 후 150KB 이하(사이트가 가로 800px·100KB 안팎으로 줄여 보냅니다).
+ *   그보다 크면 images 탭이 빨리 무거워지므로 거절합니다.
  * - 키가 틀리면 아무것도 저장하지 않습니다. 같은 IP 에서 10분에 10번 틀리면 잠깐 막습니다.
- * - 이미지 형식(JPEG/PNG/WebP)은 파일 앞부분(매직 바이트)으로 확인합니다. 용량 상한 3MB.
+ * - images 탭은 데이터 시트와 같이 공개 범위가 넓으니 비밀 사진은 올리지 마세요.
  */
 
 const TOWNS_SHEET_NAME = 'towns';
 const LOG_SHEET_NAME = 'upload_log';
-const DRIVE_FOLDER_NAME = 'korean-towns-db-images';
-const MAX_BYTES = 3 * 1024 * 1024;
+const IMAGES_SHEET_NAME = 'images';
+const MAX_BYTES = 150 * 1024;
+const CHUNK_CHARS = 40000; // 셀 한도 5만 자보다 여유 있게
 const MAX_FAILS = 10; // 10분 창 안에서 같은 IP 의 틀린 키 허용 횟수
 
 function doPost(e) {
@@ -82,7 +88,7 @@ function handleUpload_(req) {
 	const credit = String(req.credit || '').trim().slice(0, 300);
 	if (!credit) return { ok: false, error: 'no-credit' };
 
-	// 이미지 디코딩·검증
+	// 이미지 디코딩·검증 (JPEG 만)
 	let bytes;
 	try {
 		bytes = Utilities.base64Decode(String(req.data || ''));
@@ -91,8 +97,7 @@ function handleUpload_(req) {
 	}
 	if (!bytes.length) return { ok: false, error: 'bad-image' };
 	if (bytes.length > MAX_BYTES) return { ok: false, error: 'too-big' };
-	const mime = sniffMime_(bytes);
-	if (!mime) return { ok: false, error: 'bad-image' };
+	if (sniffMime_(bytes) !== 'image/jpeg') return { ok: false, error: 'bad-image' };
 
 	// 마을 행 찾기
 	const sheet = townsSheet_();
@@ -109,23 +114,22 @@ function handleUpload_(req) {
 	}
 	if (rowIndex < 0) return { ok: false, error: 'bad-town' };
 
-	// 드라이브에 저장 (링크가 있는 모든 사용자 보기)
-	const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-	const blob = Utilities.newBlob(bytes, mime, townId + '-' + Date.now() + '.' + ext);
-	const file = driveFolder_().createFile(blob);
-	file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-	const url = 'https://lh3.googleusercontent.com/d/' + file.getId() + '=w1200';
+	// 해시(주소에 들어가 캐시를 갱신한다)와 글자 조각
+	const hash = sha1Hex_(bytes).slice(0, 8);
+	const b64 = Utilities.base64Encode(bytes); // 줄바꿈 없는 순수 base64 (빌드가 그대로 합쳐 디코딩)
+	const chunks = [];
+	for (let i = 0; i < b64.length; i += CHUNK_CHARS) chunks.push(b64.slice(i, i + CHUNK_CHARS));
 
-	// 시트 기록
+	// images 탭: 이 마을의 이전 조각을 지우고 새로 쌓는다
+	const imgSheet = imagesSheet_();
+	replaceChunks_(imgSheet, townId, hash, chunks);
+
+	// towns 시트: 토큰과 출처
 	const imageCol = ensureColumn_(sheet, header, 'image');
 	const creditCol = ensureColumn_(sheet, header, 'image_credit');
-	sheet.getRange(rowIndex, imageCol).setValue(url);
+	sheet.getRange(rowIndex, imageCol).setValue('photo:' + hash);
 	sheet.getRange(rowIndex, creditCol).setValue(credit);
-	const previewCol = header.indexOf('image_preview') + 1;
-	if (previewCol > 0) {
-		const a1 = sheet.getRange(rowIndex, imageCol).getA1Notation();
-		sheet.getRange(rowIndex, previewCol).setFormula('=IMAGE(' + a1 + ')');
-	}
+	const url = 'photo:' + hash;
 
 	logUpload_(uploader, townId, url, ip);
 
@@ -169,6 +173,49 @@ function recordFail_(ip) {
 
 /* ---------- 이미지 ---------- */
 
+function sha1Hex_(bytes) {
+	return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1, bytes)
+		.map(function (b) {
+			return ('0' + ((b + 256) % 256).toString(16)).slice(-2);
+		})
+		.join('');
+}
+
+function imagesSheet_() {
+	const ss = SpreadsheetApp.getActive();
+	let sheet = ss.getSheetByName(IMAGES_SHEET_NAME);
+	if (!sheet) {
+		sheet = ss.insertSheet(IMAGES_SHEET_NAME);
+		sheet.appendRow(['town_id', 'seq', 'data', 'sha1', 'time']);
+		// 아주 긴 글자 칸이 시트를 어지럽히지 않게 자동 줄바꿈을 끈다
+		sheet.getRange('C:C').setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+	}
+	return sheet;
+}
+
+function replaceChunks_(sheet, townId, hash, chunks) {
+	// 이전 조각 삭제 (아래에서 위로 — 행 번호가 밀리지 않게)
+	const last = sheet.getLastRow();
+	if (last >= 2) {
+		const ids = sheet.getRange(2, 1, last - 1, 1).getValues();
+		for (let i = ids.length - 1; i >= 0; i--) {
+			if (String(ids[i][0]).trim() === townId) sheet.deleteRow(i + 2);
+		}
+	}
+	const now = new Date();
+	const rows = chunks.map(function (c, i) {
+		return [townId, i + 1, c, hash, now];
+	});
+	const start = Math.max(sheet.getLastRow(), 1) + 1;
+	// town_id·data·sha1 은 텍스트 서식으로 기록한다.
+	//  - data 조각이 '+' 로 시작하면 시트가 수식으로 해석할 수 있다
+	//  - sha1 앞 8자리가 숫자뿐이면 앞의 0 이 사라질 수 있다
+	[1, 3, 4].forEach(function (col) {
+		sheet.getRange(start, col, rows.length, 1).setNumberFormat('@');
+	});
+	sheet.getRange(start, 1, rows.length, 5).setValues(rows);
+}
+
 function sniffMime_(b) {
 	// JPEG: FF D8 FF / PNG: 89 50 4E 47 / WebP: "RIFF"....."WEBP"
 	const u = function (i) {
@@ -182,19 +229,6 @@ function sniffMime_(b) {
 	)
 		return 'image/webp';
 	return '';
-}
-
-function driveFolder_() {
-	const props = PropertiesService.getScriptProperties();
-	const saved = props.getProperty('DRIVE_FOLDER_ID');
-	if (saved) {
-		try {
-			return DriveApp.getFolderById(saved);
-		} catch (_) {}
-	}
-	const folder = DriveApp.createFolder(DRIVE_FOLDER_NAME);
-	props.setProperty('DRIVE_FOLDER_ID', folder.getId());
-	return folder;
 }
 
 /* ---------- 시트 ---------- */
