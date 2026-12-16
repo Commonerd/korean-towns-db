@@ -31,6 +31,8 @@
  *    키는 길고 추측하기 어렵게(20자 이상 무작위) 만드세요. 회수하려면 해당 항목을 지우고 저장하면 끝입니다.
  *    ⚠️ 이 데이터 시트는 "링크가 있는 모든 사용자" 공개라, 키를 시트 탭에 적으면 누구나 읽을 수 있습니다.
  *       그래서 키는 반드시 스크립트 속성(시트 밖)에만 둡니다. 속성이 비어 있으면 모든 업로드를 거절합니다.
+ *    ⚠️ 시트에서 "확장 프로그램 → Apps Script" 로 연 프로젝트가 아니라 script.google.com 에서 따로 만든
+ *       프로젝트라면, 같은 곳에 속성 SPREADSHEET_ID 도 추가하세요(값: 시트 주소 `…/d/<이 부분>/edit`).
  * 3. 이 파일 내용을 Apps Script 프로젝트에 새 파일로 붙여넣습니다.
  *    (auto-rebuild.gs.js / track-usage.gs.js 와 같은 프로젝트에 둬도 됩니다.)
  * 4. 우측 상단 "배포" → "새 배포" → 유형 "웹 앱"
@@ -202,7 +204,7 @@ function sha1Hex_(bytes) {
 }
 
 function imagesSheet_() {
-	const ss = SpreadsheetApp.getActive();
+	const ss = spreadsheet_();
 	let sheet = ss.getSheetByName(IMAGES_SHEET_NAME);
 	if (!sheet) {
 		sheet = ss.insertSheet(IMAGES_SHEET_NAME);
@@ -266,8 +268,24 @@ function sniffMime_(b) {
 
 /* ---------- 시트 ---------- */
 
+/** 데이터 시트. 시트에서 "확장 프로그램 → Apps Script" 로 만든(시트에 붙은) 프로젝트면 그 시트를 쓰고,
+ *  script.google.com 에서 따로 만든(독립) 프로젝트면 getActive() 가 비어 있으므로
+ *  스크립트 속성 SPREADSHEET_ID(시트 주소의 /d/ 와 /edit 사이 문자열)로 연다. */
+function spreadsheet_() {
+	const bound = SpreadsheetApp.getActive();
+	if (bound) return bound;
+	const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+	if (!id) {
+		throw new Error(
+			'시트에 연결되지 않은 프로젝트입니다. 스크립트 속성 SPREADSHEET_ID 에 시트 ID(주소의 /d/ 와 /edit 사이)를 넣으세요'
+		);
+	}
+	return SpreadsheetApp.openById(id.trim());
+}
+
+
 function sheetByGid_(gid) {
-	const sheets = SpreadsheetApp.getActive().getSheets();
+	const sheets = spreadsheet_().getSheets();
 	for (let i = 0; i < sheets.length; i++) {
 		if (sheets[i].getSheetId() === gid) return sheets[i];
 	}
@@ -285,7 +303,7 @@ function ensureColumn_(sheet, header, name) {
 }
 
 function logUpload_(who, photoKey, url, ip) {
-	const ss = SpreadsheetApp.getActive();
+	const ss = spreadsheet_();
 	let sheet = ss.getSheetByName(LOG_SHEET_NAME);
 	if (!sheet) {
 		sheet = ss.insertSheet(LOG_SHEET_NAME);

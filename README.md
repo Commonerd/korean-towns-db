@@ -374,6 +374,9 @@ src/
    - 재빌드 때 `src/lib/server/photos.js` 가 조각을 합쳐 `/photos/<키>-<해시>.jpg` 로 프리렌더합니다
      (해시가 주소에 들어가 사진을 바꾸면 캐시도 자동 갱신). 재빌드가 끝나기 전에는 지도 팝업에서 사진이 자동으로 숨겨집니다.
    - 설치: `upload-image.gs.js` 상단 주석 참고. Vercel 환경변수 `UPLOAD_URL` 에 웹앱 주소를 넣습니다.
+     시트의 "확장 프로그램 → Apps Script"가 아니라 script.google.com 에서 따로 만든(독립) 프로젝트라면
+     스크립트 속성 `SPREADSHEET_ID`(시트 주소 `/d/<이 부분>/edit`)도 추가해야 합니다
+     (없으면 `Cannot read properties of null (reading 'getSheets')` 오류가 납니다).
    - **키 관리**: Apps Script 스크립트 속성 `UPLOAD_KEYS`(`키:이름,키:이름`). 키를 준 사람만 올릴 수 있고,
      회수는 항목을 지우면 됩니다. 키는 저장소·Vercel·공개 시트 어디에도 두지 않습니다.
      업로드 폼은 성공한 키를 그 브라우저(localStorage)에 저장해 다음부터 자동으로 채우고,
